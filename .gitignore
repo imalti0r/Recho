@@ -1,0 +1,25 @@
+# your own game files and what's made from them (building from source puts them here)
+input/
+# (no trailing slash: a dev checkout's extracted is often a symlink to the game files)
+extracted
+generated/
+generated-*/
+/rando/
+# Nintendo fonts (users import their own; only the README ships)
+/fonts/*
+!/fonts/README.md
+# build output, caches, saves and settings
+build/
+/cache/
+save/
+/load_save/
+/larecomp.ini
+/gamecontrollerdb.txt
+# tools and Python environments (machine-specific)
+tools/venv/
+venv/
+# the desktop front end's own build output (a `dotnet build` / package.ps1 run makes these)
+tools/desktop/bin/
+tools/desktop/obj/
+__pycache__/
+.DS_Store

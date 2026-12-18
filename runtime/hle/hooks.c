@@ -1,0 +1,130 @@
+// Hook points: instructions of the game's code that call into the runtime (runtime/gen/patches.cpp HOOKS). The generated
+// code at a hook site runs `rt_hook(c, site)` first; what a hook does lives here, so changing it rebuilds the app,
+// not the game code.
+//
+// rt_hook returns 0: run the site's own instruction, 1: the hook did it all, 2..: jump to the site's targets
+// (HOOKS[site][1], in order).
+#include "../game_addresses.h"
+#include <stddef.h>
+#include <stdio.h>
+
+#include "../cpu.h"
+#include "../rt.h"
+#include "../settings.h"
+
+void rt_frame_job_kickoff(uint64_t owner);  // delegate_null.c
+void rt_frame_job_finish(uint64_t job);
+void rt_owner_call_notify(Cpu *c, uint64_t obj);
+uint32_t rt_powerup_music_flags(Cpu *c, uint32_t flags, bool update);
+uint32_t rt_text_rate(uint32_t game_bits);  // text_speed.c
+int rt_text_snap(void);
+
+// The hook sites (game_addresses.h): which one a site is, by the selected game version's table
+#define HOOK_SITES(X) \
+    X(BUFF_MUSIC_PICKUP_SITE) \
+    X(BUFF_MUSIC_FLAGS_SITES_0) \
+    X(BUFF_MUSIC_FLAGS_SITES_1) \
+    X(BUFF_MUSIC_FLAGS_SITES_2) \
+    X(BUFF_MUSIC_FLAGS_SITES_3) \
+    X(EMPTY_HANDLER_SITE) \
+    X(CHOICE_COUNT_SITE) \
+    X(FRAME_JOB_KICKOFF_SITES_0) \
+    X(FRAME_JOB_KICKOFF_SITES_1) \
+    X(FRAME_JOB_KICKOFF_SITES_2) \
+    X(FRAME_JOB_KICKOFF_SITES_3) \
+    X(OWNER_CALL_NOTIFY_SITE) \
+    X(FRAME_JOB_FINISH_SITE) \
+    X(SHAPE_SIM_SITES_0) \
+    X(SHAPE_SIM_SITES_1) \
+    X(EFFECT_BONE_SITE) \
+    X(TEXT_RATE_SITE) \
+    X(TEXT_SNAP_SITE)
+enum {
+#define X(name) H_##name,
+    HOOK_SITES(X)
+#undef X
+};
+static const size_t hook_field[] = {
+#define X(name) offsetof(GameAddrs, name),
+    HOOK_SITES(X)
+#undef X
+};
+
+static int hook_id(uint64_t site) {
+    for (size_t i = 0; i < sizeof hook_field / sizeof hook_field[0]; i++)
+        if (*(const uint64_t *)((const char *)g_ga + hook_field[i]) == site) return (int)i;
+    return -1;
+}
+
+int rt_hook(Cpu *c, uint64_t site) {
+    switch (hook_id(site)) {
+    case H_BUFF_MUSIC_PICKUP_SITE:
+        return !g_settings.powerup_music;
+    case H_BUFF_MUSIC_FLAGS_SITES_0:
+    case H_BUFF_MUSIC_FLAGS_SITES_1:
+    case H_BUFF_MUSIC_FLAGS_SITES_2:
+    case H_BUFF_MUSIC_FLAGS_SITES_3: {
+        int reg = site == GA(BUFF_MUSIC_FLAGS_SITES_1) ? 20 : 21;
+        uint32_t flags = LD32(c->x[8] + 0x1b8c);
+        c->x[reg] = rt_powerup_music_flags(c, flags, site == GA(BUFF_MUSIC_FLAGS_SITES_0));
+        return 1;
+    }
+    case H_EMPTY_HANDLER_SITE:  // EMPTY_HANDLER_SITE - bl main+0x108dfc0: an empty std::function would throw (issue #41)
+        if (c->x[0]) return 0;
+        LOG("[event] empty handler skipped (issue #41)\n");
+        return 2;  // (the dispatcher's catch: returns 0)
+    case H_TEXT_RATE_SITE:  // TEXT_RATE_SITE - str w8, [x0, #0x284]: a message pane's text step (Text speed, #681)
+        ST32(c->x[0] + 0x284, rt_text_rate((uint32_t)c->x[8]));
+        return 1;
+    case H_TEXT_SNAP_SITE:  // TEXT_SNAP_SITE - b.lt: text short of the page's end; Instant takes the "at the end" path
+        return rt_text_snap();
+    case H_CHOICE_COUNT_SITE: {  // CHOICE_COUNT_SITE - str w8, [x19, #0x1cc4]: a question's answer count (issue #183)
+        int32_t n = (int32_t)c->x[8];
+        if (n >= 2 && n <= 4) return 0;
+        FATAL("a question's answer count is %d: the game's text doesn't fit its language (issue #183)\n", n);
+        return 0;
+    }
+    case H_FRAME_JOB_KICKOFF_SITES_0:  // FRAME_JOB_KICKOFF_SITES - a frame job's rebuild waits for its last finish (#19)
+    case H_FRAME_JOB_KICKOFF_SITES_1:
+    case H_FRAME_JOB_KICKOFF_SITES_2:
+        rt_frame_job_kickoff(c->x[22]);
+        return 0;
+    case H_FRAME_JOB_KICKOFF_SITES_3:
+        rt_frame_job_kickoff(c->x[21]);
+        return 0;
+    case H_OWNER_CALL_NOTIFY_SITE:  // OWNER_CALL_NOTIFY_SITE - add x0, x21, #0x38: notify only once the caller waits
+        rt_owner_call_notify(c, c->x[21]);
+        return 0;
+    case H_FRAME_JOB_FINISH_SITE:  // FRAME_JOB_FINISH_SITE - ldr x8, [x0]: a frame job's finish (debug delay)
+        rt_frame_job_finish(c->x[0]);
+        return 0;
+    case H_SHAPE_SIM_SITES_0:  // SHAPE_SIM_SITES - a PhysX shape change: the shape's simulation object (#314)
+    case H_SHAPE_SIM_SITES_1: {
+        if (c->x[0] != 1) return 0;  // (PhysX's getSimForShape: 1 = the simulation holds no object for the shape)
+        static int logged;
+        if (logged++ < 8) {  // the shape, and who changed it (frame records from x29)
+            char where[160] = "";
+            int n = 0;
+            uint64_t fp = c->x[29];
+            for (int i = 0; i < 6 && n < (int)sizeof where - 24 && fp >= c->sp && fp < c->sp + 0x100000 && !(fp & 7); i++) {
+                n += snprintf(where + n, sizeof where - n, " %#llx", (unsigned long long)LD64(fp + 8));
+                fp = LD64(fp);
+            }
+            LOG("[physx] shape %#llx changed (flags %#x) without a simulation object: update skipped (issue #314), from%s\n",
+                (unsigned long long)c->x[1], site == GA(SHAPE_SIM_SITES_0) ? (unsigned)LD32(c->x[19]) : 0u, where);
+        }
+        return 2;
+    }
+    case H_EFFECT_BONE_SITE: {  // EFFECT_BONE_SITE - ldr x0, [x22, #0x50]: a bone-following effect's bone node (#349)
+        if (LD64(c->x[22] + 0x50)) return 0;
+        static int logged;  // (no node: its bone lookup found no model - the actor's own transform, the kind-0 path)
+        static uint64_t last;
+        if (c->x[22] != last && logged++ < 4)
+            LOG("[effect] emitter %#llx follows a bone its actor has no node for: placed at the actor (issue #349)\n",
+                (unsigned long long)c->x[22]);
+        last = c->x[22];
+        return 2;
+    }
+    }
+    return 0;
+}

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Recho's Windows desktop front end: one program, two shapes. `Recho-Setup.exe` installs and `Recho.exe` (the copy
+       the setup puts in the install folder) starts the game. WPF, plus two MIT-licensed libraries that read the
+       player's game packages: LibHac (NCA / RomFS / XCI, (c) The LibHac Team) and ZstdSharp.Port (zstd, for the NCZ
+       compression of NSZ / XCZ). They are compiled into the single-file program; the build restores them with NuGet,
+       and the player's machine needs the Desktop Runtime 10.
+
+       The payload (`payload/Recho-payload.zip`, or the file `package.ps1` passes as RechoPayload: the game's program and
+       the DLLs it loads) is embedded as a resource and extracted on install. It holds no game data. -->
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>Recho</AssemblyName>
+    <RootNamespace>Recho.Desktop</RootNamespace>
+    <ApplicationIcon>..\..\docs\icon\icon.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <Version>0.3.0</Version>
+    <AssemblyVersion>0.3.0.0</AssemblyVersion>
+    <FileVersion>0.3.0.0</FileVersion>
+    <InformationalVersion>0.3.0</InformationalVersion>
+    <Product>Recho</Product>
+    <Description>Recho for Windows</Description>
+    <Company>Recho</Company>
+    <Copyright>MIT</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibHac" Version="0.19.0" />
+    <PackageReference Include="ZstdSharp.Port" Version="0.8.7" />
+  </ItemGroup>
+
+  <!-- package.ps1 names the payload it just made; without it, the one kept beside the project (a plain
+       `dotnet build` then still compiles, with no payload, and the setup says so if it is run). -->
+  <PropertyGroup>
+    <RechoPayload Condition="'$(RechoPayload)' == ''">payload\Recho-payload.zip</RechoPayload>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="$(RechoPayload)"
+                      LogicalName="Recho-payload.zip"
+                      Condition="Exists('$(RechoPayload)')" />
+  </ItemGroup>
+
+</Project>
