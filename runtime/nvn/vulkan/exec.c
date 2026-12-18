@@ -5545,7 +5545,10 @@ typedef struct {
     uint8_t *rb_cpu[GMIR_RB];          // ... and a bit per word the CPU's changes went in after it (gmir_merge_words)
     bool used;
 } GmirSlot;
-static VkBuffer gmir_buf;
+static VkBuffer gmir_buf, gmir_rb_buf;
+static VmaAllocation gmir_rb_mem;
+static uint8_t *gmir_rb_ptr;
+static uint64_t gmir_rb_base;
 static VmaAllocation gmir_mem;
 static uint8_t *gmir_ptr;
 static pthread_mutex_t gmir_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -5563,7 +5566,8 @@ static bool gmir_on(void) {
     if (on < 0) {
         if (!g_vk.dev) return false;  // (not decided before the device)
         const char *e = getenv("LARECOMP_VK_GMEM_MIRROR");
-        on = !g_vk.host_import && !getenv("LARECOMP_VK_NO_GMEM") && (!e || atoi(e) != 0);
+        // On the RTX 5080 (Windows 621.40) shader atomics on the imported heap cross PCIe.
+        on = !getenv("LARECOMP_VK_NO_GMEM") && (e ? atoi(e) != 0 : !g_vk.host_import || g_vk.heap_system);
 #ifdef __linux__
         // The heap as the driver's memory: shaders read it directly, no copies - decided on the heap itself, made now
         // (else right after this, in backend_guest_heap_prepare, still before any game thread). If it fails, copies.
@@ -5577,7 +5581,7 @@ static bool gmir_on(void) {
             LOG("[vk] shader global memory: the heap couldn't be driver memory (see above), copies instead\n");
         }
 #endif
-        if (on) LOG("[vk] shader global memory: copies of the bound buffers (no host memory import here)\n");
+        if (on) LOG("[vk] shader global memory: copies of the bound buffers\n");
         else if (!g_vk.host_import) LOG("[vk] shader global memory: no host memory import and no copies: reads return zero\n");
     }
     return on;
@@ -5591,7 +5595,34 @@ static void gmir_init(void) {
     VmaAllocationCreateInfo ai = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
                                   .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_RANDOM_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT};
     VmaAllocationInfo info;
-    VK_CHECK(vmaCreateBuffer(g_vk.vma, &bi, &ai, &gmir_buf, &gmir_mem, &info));
+    // RANDOM strongly favours cached system RAM. Keep shader atomics in mapped VRAM and read back
+    // into a cached buffer. Preserve the slot layout, omitting the read-only ring from the latter.
+    if (g_vk.heap_system) {
+        VmaAllocationCreateInfo local = {.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+            .requiredFlags = VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT |
+                     VMA_ALLOCATION_CREATE_WITHIN_BUDGET_BIT};
+        if (vmaCreateBuffer(g_vk.vma, &bi, &local, &gmir_buf, &gmir_mem, &info) == VK_SUCCESS) {
+            VkBufferCreateInfo rb = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+                .size = GMIR_SIZE - GMIR_RING, .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT};
+            VmaAllocationInfo ri;
+            ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_HOST;
+            if (vmaCreateBuffer(g_vk.vma, &rb, &ai, &gmir_rb_buf, &gmir_rb_mem, &ri) == VK_SUCCESS) {
+                gmir_rb_ptr = ri.pMappedData;
+                gmir_rb_base = GMIR_RING;
+            } else {
+                vmaDestroyBuffer(g_vk.vma, gmir_buf, gmir_mem);
+                gmir_buf = VK_NULL_HANDLE;
+            }
+        }
+    }
+    if (!gmir_buf) {
+        ai.usage = VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE;
+        VK_CHECK(vmaCreateBuffer(g_vk.vma, &bi, &ai, &gmir_buf, &gmir_mem, &info));
+        gmir_rb_buf = gmir_buf;
+        gmir_rb_mem = gmir_mem;
+        gmir_rb_ptr = info.pMappedData;
+    }
     gmir_ptr = info.pMappedData;
     VkMemoryPropertyFlags fl;
     vmaGetMemoryTypeProperties(g_vk.vma, info.memoryType, &fl);
@@ -5662,8 +5693,8 @@ static void gmir_merge_locked(void) {
                 if (m->rb_seq[j] && m->rb_seq[j] <= done && (k < 0 || m->rb_seq[j] < m->rb_seq[k])) k = j;
             if (k < 0) break;
             uint64_t n = (m->hi - m->lo) / 4;
-            vmaInvalidateAllocation(g_vk.vma, gmir_mem, m->rb_off[k], n * 4);
-            const uint32_t *gpu = (const uint32_t *)(gmir_ptr + m->rb_off[k]), *was = (const uint32_t *)m->rb_base[k];
+            vmaInvalidateAllocation(g_vk.vma, gmir_rb_mem, m->rb_off[k], n * 4);
+            const uint32_t *gpu = (const uint32_t *)(gmir_rb_ptr + m->rb_off[k]), *was = (const uint32_t *)m->rb_base[k];
             uint32_t *newer[GMIR_RB];
             int nn = 0;
             for (int j = 0; j < GMIR_RB; j++)
@@ -5814,7 +5845,7 @@ static void gmir_table(int stage, bool store, VkCommandBuffer cb, uint32_t *tab)
                 slot = &gmir_slot[k];
                 *slot = (GmirSlot){.lo = lo, .hi = hi, .off = at, .used = true, .base = malloc(hi - lo)};
                 for (int j = 0; j < GMIR_RB; j++)
-                    slot->rb_off[j] = at + (uint64_t)(j + 1) * gmir_stride(slot), slot->rb_base[j] = malloc(hi - lo),
+                    slot->rb_off[j] = at - gmir_rb_base + (uint64_t)(j + 1) * gmir_stride(slot), slot->rb_base[j] = malloc(hi - lo),
                     slot->rb_cpu[j] = malloc((hi - lo) / 32 + 1);
                 memcpy(slot->base, (const void *)(uintptr_t)lo, hi - lo);
                 memcpy(gmir_ptr + at, slot->base, hi - lo);
@@ -5892,7 +5923,7 @@ static void gmir_after_dispatch(VkCommandBuffer cb) {
             memset(m->rb_cpu[k], 0, (m->hi - m->lo) / 32 + 1);
         }
         VkBufferCopy c = {m->off, m->rb_off[k], m->hi - m->lo};
-        rec_CmdCopyBuffer(cb, gmir_buf, gmir_buf, 1, &c);
+        rec_CmdCopyBuffer(cb, gmir_buf, gmir_rb_buf, 1, &c);
         m->rb_seq[k] = pending;
         m->gpu_seq = pending;
     }

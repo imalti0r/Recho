@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-18
+
+### Fixed
+
+- Reduce Vulkan frame times on discrete NVIDIA GPUs on Windows by keeping shader atomics in mapped VRAM when available.
+- Show the selected 30, 45, 90 or 120 fps frame budget in the performance overlay.
+
 ## [0.4.0] - 2026-12-18
 
 ### Added

@@ -1104,6 +1104,33 @@ static void create_device(void) {
 #endif
     VK_CHECK(vmaCreateAllocator(&ai, &g_vk.vma));
     vk_log_memory("start");
+#ifdef _WIN32
+    // Match host_import_ptr's first compatible type. Limit this default to tested NVIDIA discrete hardware.
+    if (g_vk.host_import && g_vk.props.vendorID == 0x10de && g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) {
+        PFN_vkGetMemoryHostPointerPropertiesEXT hp =
+            (PFN_vkGetMemoryHostPointerPropertiesEXT)vkGetDeviceProcAddr(g_vk.dev, "vkGetMemoryHostPointerPropertiesEXT");
+        VkPhysicalDeviceExternalMemoryHostPropertiesEXT host = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_MEMORY_HOST_PROPERTIES_EXT};
+        VkPhysicalDeviceProperties2 props = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, .pNext = &host};
+        vkGetPhysicalDeviceProperties2(g_vk.phys, &props);
+        uintptr_t align = host.minImportedHostPointerAlignment;
+        void *raw = align && align <= SIZE_MAX / 2 ? malloc(2 * align) : NULL;
+        if (hp && raw) {
+            void *aligned = (void *)(((uintptr_t)raw + align - 1) & ~(align - 1));
+            VkMemoryHostPointerPropertiesEXT mp = {.sType = VK_STRUCTURE_TYPE_MEMORY_HOST_POINTER_PROPERTIES_EXT};
+            if (hp(g_vk.dev, VK_EXTERNAL_MEMORY_HANDLE_TYPE_HOST_ALLOCATION_BIT_EXT, aligned, &mp) == VK_SUCCESS && mp.memoryTypeBits) {
+                uint32_t type = (uint32_t)__builtin_ctz(mp.memoryTypeBits);
+                VkPhysicalDeviceMemoryProperties mp2;
+                vkGetPhysicalDeviceMemoryProperties(g_vk.phys, &mp2);
+                uint32_t heap = type < mp2.memoryTypeCount ? mp2.memoryTypes[type].heapIndex : 0;
+                g_vk.heap_system = heap >= mp2.memoryHeapCount || !(mp2.memoryHeaps[heap].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT);
+                LOG("[vk] guest heap import would take memory type %u (heap %u, %s)\n", type, heap,
+                    g_vk.heap_system ? "system memory" : "device-local");
+            }
+        }
+        free(raw);
+    }
+#endif
 
     VkSemaphoreTypeCreateInfo st = {.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
                                     .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};

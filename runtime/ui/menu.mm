@@ -2067,7 +2067,11 @@ static void perf_overlay(float scale) {
     // the frame's work against the target's time (user 2026-11-12, as Metal HUD: "8 / 16.7 ms" has room to spare; the
     // frame's own time sits at the target while it keeps up): 60's, or 30's while the game runs at 30 (Internal FPS
     // target 30, or frame pacing holding it there)
-    float target = ph.hold30 || settings_fps_target() == FPS_TARGET_30 ? 33.3f : 16.7f;
+    int cap = g_settings.fps_cap;
+    int target_hz = cap == 90 || cap == 120 ? cap :
+                    ph.hold30 || cap == 30 || settings_fps_target() == FPS_TARGET_30 ? 30 :
+                    cap == 45 ? 45 : 60;
+    float target = 1000.0f / target_hz;
     snprintf(head, sizeof head, "%.1f / %.1f ms", ph.work_ms, target);
     struct Line { const char *label; char value[80]; ImU32 col; };
     Line lines[9];

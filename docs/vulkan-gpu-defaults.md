@@ -35,6 +35,7 @@ timings in Tested on were measured in Link's Awakening. Re-check a default on Eo
 | fmin / fmax / saturate as the GPU's min / max / clamp | Android (every GPU) | Turnip and Qualcomm's driver (Adreno 830), in LASRecompAndroid | | `LARECOMP_VK_FAST_MINMAX` |
 | ASTC textures decoded on the CPU | Android emulator (MoltenVK driver) | API 35 image on an M3 Max | | `LARECOMP_VK_CPU_ASTC` |
 | Shader memory through copies (no heap import) | drivers without `VK_EXT_external_memory_host` | PanVK | #556 | none (automatic) |
+| Mapped device-local shader buffers with separate cached readbacks | Windows NVIDIA discrete GPUs when host import selects system memory | RTX 5080, 621.40, 2560x1440 internal: opening frame 700 GPU timestamp span 7.81 ms with direct import, 3.03 ms with mapped VRAM. Falls back to ordinary copies if the mapped allocation or readback buffer is unavailable. | | `LARECOMP_VK_GMEM_MIRROR=0` disables copies, `=1` requests copies |
 
 Notes:
 
