@@ -19,6 +19,8 @@ namespace Recho.Desktop
         private readonly Engine _engine;
         private bool _loading;
         private bool _busy;
+        // True once the player picks game files themselves: an earlier install in the destination is then not reused.
+        private bool _sourceChosen;
 
         public MainWindow(Engine engine)
         {
@@ -113,7 +115,7 @@ namespace Recho.Desktop
                 else
                     ShowSetup();
 
-                UpdateModeVisibility();
+                UpdateUpgradeState();
                 ValidateSetup();
             }
             catch (Exception ex)
@@ -263,7 +265,8 @@ namespace Recho.Desktop
             {
                 SourceBox.Text = picked;
                 _engine.Source = picked;
-                UpdateModeVisibility();
+                _sourceChosen = true;
+                UpdateUpgradeState();
                 ClearValidation(SetupValidation);
                 ValidateSetup();
             }
@@ -276,7 +279,8 @@ namespace Recho.Desktop
             {
                 SourceBox.Text = picked;
                 _engine.Source = picked;
-                UpdateModeVisibility();
+                _sourceChosen = true;
+                UpdateUpgradeState();
                 ClearValidation(SetupValidation);
                 ValidateSetup();
             }
@@ -314,6 +318,7 @@ namespace Recho.Desktop
             {
                 DestBox.Text = picked;
                 _engine.Destination = picked;
+                UpdateUpgradeState();
                 ClearValidation(SetupValidation);
                 ValidateSetup();
             }
@@ -329,13 +334,55 @@ namespace Recho.Desktop
             PackagePanel.Visibility = package ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        /// <summary>
+        /// An install folder that already holds Recho is an upgrade: its game files are reused and only the game code is
+        /// built again, so the game file rows go away and the button says so. Choosing game files by hand cancels that:
+        /// the player asked for those files, so they are installed as usual.
+        /// </summary>
+        private void UpdateUpgradeState()
+        {
+            _engine.Destination = DestBox.Text ?? "";
+            _engine.Upgrade = !_sourceChosen && _engine.UpgradeAvailable;
+            bool upgrade = _engine.Upgrade;
+
+            SourcePanel.Visibility = upgrade ? Visibility.Collapsed : Visibility.Visible;
+            if (upgrade) PackagePanel.Visibility = Visibility.Collapsed;
+            else UpdateModeVisibility();
+
+            InstallLabel.Text = upgrade ? "开始升级" : "开始安装";
+            UpgradeNote.Visibility = upgrade ? Visibility.Visible : Visibility.Collapsed;
+            if (upgrade)
+            {
+                string from = _engine.InstalledVersion;
+                int plus = from.IndexOf('+');
+                if (plus > 0) from = from.Substring(0, plus);
+                string to = Engine.ThisVersion;
+                int plusTo = to.IndexOf('+');
+                if (plusTo > 0) to = to.Substring(0, plusTo);
+                UpgradeTitle.Text = from.Length > 0
+                    ? "检测到已有安装 " + from + " → 升级到 " + to
+                    : "检测到已有安装 → 升级到 " + to;
+                UpgradeBody.Text = "复用安装目录里已解包的游戏文件，只重新编译游戏代码。存档与设置不受影响。";
+            }
+        }
+
         private string PickFolder(string title, string start)
         {
+            string folder = NativeFolder(start);
             var dialog = new OpenFolderDialog { Title = title, Multiselect = false };
-            if (!string.IsNullOrWhiteSpace(start) && Directory.Exists(start))
-                dialog.InitialDirectory = start;
+            if (folder.Length > 0) dialog.InitialDirectory = folder;
 
-            return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+            try
+            {
+                return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+            }
+            catch (ArgumentException) when (folder.Length > 0)
+            {
+                // A start folder the shell will not turn into an item must not cost the click: the dialog opens at its
+                // own place instead of the window showing an error and doing nothing.
+                dialog.InitialDirectory = "";
+                return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
+            }
         }
 
         private string PickFile(string title, string start, string filter)
@@ -347,17 +394,38 @@ namespace Recho.Desktop
                 CheckFileExists = true,
                 Multiselect = false,
             };
+            string folder = NativeFolder(start);
+            if (folder.Length == 0) folder = NativeFolder(Path.GetDirectoryName(start ?? "") ?? "");
+            if (folder.Length > 0) dialog.InitialDirectory = folder;
+
             try
             {
-                string folder = string.IsNullOrWhiteSpace(start) ? null
-                    : Directory.Exists(start) ? start : Path.GetDirectoryName(start);
-                if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
-                    dialog.InitialDirectory = folder;
+                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+            }
+            catch (ArgumentException) when (folder.Length > 0)
+            {
+                dialog.InitialDirectory = "";
+                return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+            }
+        }
+
+        /// <summary>
+        /// A folder in the form the shell's item lookup takes: a full path with backslashes, or "" when there is no such
+        /// folder. A path written with forward slashes (the default source is one) makes
+        /// SHCreateItemFromParsingName refuse the item, and the dialog reports that refusal as
+        /// "Value does not fall within the expected range" without ever opening.
+        /// </summary>
+        private static string NativeFolder(string path)
+        {
+            try
+            {
+                string full = Path.GetFullPath((path ?? "").Trim());
+                return Directory.Exists(full) ? full : "";
             }
             catch
             {
+                return "";
             }
-            return dialog.ShowDialog(this) == true ? dialog.FileName : null;
         }
 
         private bool ValidateSetup()
@@ -368,6 +436,7 @@ namespace Recho.Desktop
                 _engine.UpdateSource = UpdateBox.Text ?? "";
                 _engine.KeysPath = KeysBox.Text ?? "";
                 _engine.Destination = DestBox.Text ?? "";
+                _engine.Upgrade = !_sourceChosen && _engine.UpgradeAvailable;
                 _engine.Shortcut = ShortcutCheck.IsChecked == true;
 
                 string error = _engine.Validate();

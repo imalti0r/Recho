@@ -83,7 +83,9 @@ New-Item -ItemType Directory -Path $artifacts -Force | Out-Null
 Say "stage: $stage"
 if (-not (Test-Path -LiteralPath $OutputDir)) { New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null }
 
-$searchDirs = @($UcrtBin, (Split-Path -Parent $HostExe)) + ($ExtraBin | ForEach-Object { Join-Path $repo $_ }) |
+# The extra folders come first: build/deps-win is the LGPL FFmpeg a release ships, and UCRT64's own FFmpeg has the
+# same DLL names but is GPL (Makefile "dist" looks them up the same way).
+$searchDirs = @(($ExtraBin | ForEach-Object { Join-Path $repo $_ }), (Split-Path -Parent $HostExe), $UcrtBin) |
     Where-Object { Test-Path -LiteralPath $_ -PathType Container }
 
 # Windows' own DLLs, and the Vulkan loader (every Vulkan driver installs it in System32): never copied.

@@ -12,7 +12,8 @@ namespace Recho.Desktop
     ///
     /// <c>--install --source &lt;folder|package&gt; [--update &lt;package&gt;] [--keys &lt;prod.keys&gt;] --dest &lt;folder&gt;
     /// [--shortcut 0|1]</c> runs the same setup without a window (progress lines on stdout, exit 0 when installed),
-    /// which the setup tests and scripts use.
+    /// which the setup tests and scripts use. Without <c>--source</c>, a <c>--dest</c> that already holds an install is
+    /// upgraded in place: its game files are reused and only the game code is built again.
     /// </summary>
     public static class Program
     {
@@ -205,6 +206,7 @@ namespace Recho.Desktop
             UseUtf8Console();
 
             var engine = new Engine();
+            bool sourceGiven = false, upgradeGiven = false;
             for (int i = 1; i < args.Length; i++)
             {
                 string flag = args[i];
@@ -212,6 +214,12 @@ namespace Recho.Desktop
                 {
                     string on = i + 1 < args.Length ? args[++i] : "";
                     engine.Shortcut = on != "0" && !string.Equals(on, "false", StringComparison.OrdinalIgnoreCase);
+                    continue;
+                }
+                if (flag == "--upgrade")
+                {
+                    engine.Upgrade = true;
+                    upgradeGiven = true;
                     continue;
                 }
                 if (i + 1 >= args.Length)
@@ -224,6 +232,7 @@ namespace Recho.Desktop
                 {
                     case "--source":
                         engine.Source = value;
+                        sourceGiven = true;
                         break;
                     case "--update":
                         engine.UpdateSource = value;
@@ -240,14 +249,22 @@ namespace Recho.Desktop
                 }
             }
 
+            // --install --dest <an earlier install> with no --source upgrades it: the game files it already unpacked are
+            // reused and only the game code is built again. Without a source the default tree must not stand in: the
+            // destination alone decides, and one that holds no install is refused by the upgrade checks.
+            if (!upgradeGiven)
+            {
+                engine.Upgrade = !sourceGiven;
+                if (!sourceGiven) engine.Source = "";
+            }
+
             string error = engine.Validate();
             if (error.Length > 0)
             {
                 Console.WriteLine("error " + error);
                 return 1;
             }
-            engine.InstallAsync(new ConsoleProgress()).GetAwaiter().GetResult();
-            Console.WriteLine("ok");
+            engine.InstallAsync(new ConsoleProgress()).GetAwaiter().GetResult();            Console.WriteLine("ok");
             return 0;
         }
     }

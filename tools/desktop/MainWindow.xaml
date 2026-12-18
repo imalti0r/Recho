@@ -524,7 +524,7 @@
                                     选择已解包的游戏目录，或本体与更新包（NSP / XCI / NSZ）及密钥文件，再选择安装位置。原始游戏文件不会被改动。
                                 </TextBlock>
 
-                                <StackPanel Margin="0,26,0,0">
+                                <StackPanel Margin="0,26,0,0" x:Name="SourcePanel">
                                     <TextBlock Text="游戏文件" Style="{StaticResource FieldLabel}"/>
                                     <TextBlock Text="已解包的目录（含 extracted 与 build），或本体 NSP / XCI / NSZ 文件" Style="{StaticResource FieldHint}"/>
                                     <Grid Margin="0,9,0,0">
@@ -592,6 +592,18 @@
                                 <CheckBox x:Name="ShortcutCheck" Content="在桌面创建快捷方式" Margin="0,20,0,0"
                                           IsChecked="True"/>
 
+                                <!-- shown while the chosen install folder holds an earlier install: its game files are reused -->
+                                <Border x:Name="UpgradeNote" Margin="0,18,0,0" Visibility="Collapsed"
+                                        Background="#0D1F1A" BorderBrush="#2E4A3E" BorderThickness="1"
+                                        CornerRadius="3" Padding="14,12">
+                                    <StackPanel>
+                                        <TextBlock x:Name="UpgradeTitle" FontSize="12" Foreground="{StaticResource GoldPale}"
+                                                   FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock x:Name="UpgradeBody" Margin="0,6,0,0" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{StaticResource IvoryDim}"/>
+                                    </StackPanel>
+                                </Border>
+
                                 <TextBlock x:Name="SetupValidation" Margin="0,14,0,0" FontSize="11.5"
                                            Foreground="{StaticResource Danger}" TextWrapping="Wrap"
                                            Visibility="Collapsed"/>
@@ -603,7 +615,7 @@
                                               Data="M6,0 L6,9 M2,6 L6,10 L10,6 M1,13 L11,13"
                                               Stroke="#0A1512" StrokeThickness="1.6"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                        <TextBlock Text="开始安装" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="InstallLabel" Text="开始安装" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 

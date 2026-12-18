@@ -46,7 +46,7 @@ public sealed class Engine
     /// </summary>
     public static string DefaultSource => FindSource() ?? FallbackSource;
 
-    private const string FallbackSource = "E:/Folders/Opencode/Recho";
+    private const string FallbackSource = @"E:\Folders\Opencode\Recho";
 
     /// <summary>The nearest folder at or above <see cref="AppContext.BaseDirectory"/> that holds the game files.</summary>
     private static string FindSource()
@@ -127,6 +127,7 @@ public sealed class Engine
     private int _fpsCap = 60;
     private int _dlssQuality;
     private bool _shortcut = true;
+    private bool _upgrade;
 
     /// <summary>Reads the install (when this program is the installed launcher) and the current settings.</summary>
     public Engine()
@@ -195,6 +196,67 @@ public sealed class Engine
 
     /// <summary>True while the source is a game package file rather than an already extracted tree.</summary>
     public bool PackageMode => SwitchPackage.IsPackageFile(_source);
+
+    /// <summary>
+    /// The game folder of an earlier install in the chosen destination, or "" when there is none. An upgrade keeps the
+    /// game files that install already unpacked and only builds the game code again with this build's generator, so the
+    /// player does not have to find their package a second time.
+    /// </summary>
+    public string UpgradeGameFolder
+    {
+        get
+        {
+            try
+            {
+                string dest = Path.GetFullPath((_destination ?? "").Trim());
+                if (!IsOurs(dest)) return "";
+                string game = Path.Combine(dest, GameFolder);
+                return File.Exists(Path.Combine(game, "extracted", "exefs", "main")) ? game : "";
+            }
+            catch
+            {
+                return "";
+            }
+        }
+    }
+
+    /// <summary>True when the destination holds an earlier install whose game files can be reused as they are.</summary>
+    public bool UpgradeAvailable => UpgradeGameFolder.Length > 0;
+
+    /// <summary>
+    /// Upgrade the install in <see cref="Destination"/> in place: the game files it already unpacked are kept and the
+    /// game code is built again with this build's generator. Set by the window once it sees an earlier install, and by
+    /// <c>--install --dest &lt;installed folder&gt;</c> without <c>--source</c>.
+    /// </summary>
+    public bool Upgrade
+    {
+        get => _upgrade;
+        set => _upgrade = value;
+    }
+
+    /// <summary>The installed version in the destination ("0.3.0+abc…"), or "" when there is no install there.</summary>
+    public string InstalledVersion
+    {
+        get
+        {
+            try
+            {
+                string dest = Path.GetFullPath((_destination ?? "").Trim());
+                string path = Path.Combine(dest, MarkerName);
+                if (!File.Exists(path)) return "";
+                using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
+                if (doc.RootElement.TryGetProperty("version", out JsonElement value) &&
+                    value.ValueKind == JsonValueKind.String) return value.GetString() ?? "";
+            }
+            catch
+            {
+            }
+            return "";
+        }
+    }
+
+    /// <summary>This build's own version, as the marker records it.</summary>
+    public static string ThisVersion => Version();
 
     /// <summary>The folder Recho is installed into (the launcher, the app, and the install marker).</summary>
     public string Destination
@@ -380,6 +442,11 @@ public sealed class Engine
             return "DLSS 档位无效（只能是 auto、dlaa、quality、balanced、performance 或 ultra）。";
 
         string source = (_source ?? "").Trim();
+        if (_upgrade)
+        {
+            // An upgrade keeps the earlier install's own game files: whatever the source box still shows is not read.
+            return ValidateUpgrade();
+        }
         if (source.Length == 0) return "请选择游戏文件所在的目录，或 NSP / XCI / NSZ 游戏文件。";
         if (SwitchPackage.IsPackageFile(source)) return ValidatePackage(source);
         if (File.Exists(source)) return "不支持的游戏文件格式：只支持 NSP、XCI、NSZ、XCZ。";
@@ -432,6 +499,73 @@ public sealed class Engine
     }
 
     // ---------------------------------------------------------------- package install checks
+
+    /// <summary>
+    /// Empty when the destination can be upgraded in place, a Chinese sentence saying why not otherwise. An upgrade
+    /// reuses the game files the earlier install unpacked (&lt;install&gt;/game/extracted) and only builds the game code
+    /// again with this build's generator, so nothing of the player's own has to be chosen a second time.
+    /// </summary>
+    private string ValidateUpgrade()
+    {
+        string destination = (_destination ?? "").Trim();
+        if (destination.Length == 0) return "请选择安装位置，例如 " + SuggestFolder(null) + "。";
+        if (!Path.IsPathRooted(destination)) return "安装位置必须是完整路径，例如 " + SuggestFolder(null) + "。";
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(destination);
+        }
+        catch (Exception)
+        {
+            return "安装位置无效，请换一个文件夹，例如 " + SuggestFolder(null) + "。";
+        }
+
+        if (!IsOurs(full)) return "这个文件夹里没有已安装的 Recho，请选择游戏文件后再安装。";
+
+        string game = Path.Combine(full, GameFolder);
+        string main = Path.Combine(game, "extracted", "exefs", "main");
+        if (!File.Exists(main))
+            return "安装目录里的游戏文件不完整（缺少 " + main + "）：请选择游戏文件后重新安装。";
+
+        string buildId;
+        try
+        {
+            buildId = ReadBuildId(main);
+        }
+        catch (Exception ex)
+        {
+            return "无法读取安装目录里的游戏程序：" + ex.Message + " 请选择游戏文件后重新安装。";
+        }
+        if (buildId == null)
+            return "安装目录里的游戏程序无效（没有 NSO0 文件头）：请选择游戏文件后重新安装。";
+        if (!string.Equals(buildId, BuildId, StringComparison.OrdinalIgnoreCase))
+            return "安装目录里的游戏版本不符：需要 1.1.0（" + BuildId + "），这里是 " + buildId + "。";
+
+        if (!Directory.Exists(Path.Combine(game, "extracted", "romfs")))
+            return "安装目录里的游戏文件不完整（缺少 game/extracted/romfs）：请选择游戏文件后重新安装。";
+
+        if (!HasPayloadGameExe())
+            return "安装包不完整：内嵌的程序里没有游戏程序 " + GameExeName + "。";
+
+        return CheckSpace("", "");
+    }
+
+    /// <summary>Whether the embedded payload carries the app (the upgrade builds the game code with it).</summary>
+    private static bool HasPayloadGameExe()
+    {
+        try
+        {
+            using ZipArchive zip = OpenPayload();
+            if (zip == null) return false;
+            // The payload's entries are the app folder's own contents (ExtractPayload writes them under app/).
+            return zip.Entries.Any(e => string.Equals(e.FullName.Replace('\\', '/'), GameExeName, StringComparison.OrdinalIgnoreCase));
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private readonly Dictionary<string, PackageInspection> _inspections = new Dictionary<string, PackageInspection>(StringComparer.Ordinal);
 
@@ -838,6 +972,29 @@ public sealed class Engine
 
     // ---------------------------------------------------------------- install
 
+    /// <summary>
+    /// Moves the installed launcher out of the way so this program can take its name: Windows lets a running program be
+    /// renamed, never overwritten. The moved copy is scheduled for deletion, like the uninstall does; an .old another
+    /// run left behind is not this run's to touch, so a numbered name is used instead.
+    /// </summary>
+    private static void RenameRunningLauncher(string dest)
+    {
+        string launcher = Path.Combine(dest, LauncherName);
+        if (!File.Exists(launcher)) return;
+        try
+        {
+            string target = launcher + ".old";
+            for (int n = 1; File.Exists(target) && n < 10; n++)
+                target = launcher + ".old" + n.ToString(CultureInfo.InvariantCulture);
+            File.Move(launcher, target);
+            ScheduleRemoval(target, dest);
+        }
+        catch
+        {
+            // Not running (or not movable): the copy below overwrites it as it always has.
+        }
+    }
+
     private void InstallCore(IProgress<InstallProgress> progress)
     {
         void Report(int value, string detail)
@@ -857,13 +1014,21 @@ public sealed class Engine
         {
             bool package = SwitchPackage.IsPackageFile((_source ?? "").Trim());
             string packagePath = package ? _source.Trim() : "";
-            Report(0, "正在准备安装…");
+            bool upgrade = _upgrade;
+            Report(0, upgrade ? "正在准备升级…" : "正在准备安装…");
             Directory.CreateDirectory(dest);
             Directory.CreateDirectory(data);
 
             string self = CurrentExePath();
             string launcher = Path.Combine(dest, LauncherName);
-            if (!SamePath(self, launcher)) File.Copy(self, launcher, true);
+            // An upgrade runs from the new setup, which writes itself over the installed launcher: that copy is running
+            // (or was, a moment ago), so it is renamed first and this program takes its name.
+            if (upgrade && SamePath(self, launcher)) throw new InvalidOperationException("升级需要从安装包运行，而不是已安装的启动器。");
+            if (!SamePath(self, launcher))
+            {
+                if (upgrade) RenameRunningLauncher(dest);
+                File.Copy(self, launcher, true);
+            }
             Report(4, "正在释放程序文件…");
 
             List<string> entries = ExtractPayload(dest, fraction => Report(4 + (int)(fraction * 20), "正在释放程序文件…"));
@@ -915,9 +1080,41 @@ public sealed class Engine
                 _source = gameRoot;
                 Report(96, "正在写入设置…");
             }
+            else if (upgrade)
+            {
+                // The earlier install's game files stay where they are: the game code is built again beside them, so an
+                // upgrade costs the compilation and nothing else. <install>/game/build keeps the result.
+                string gameRoot = Path.Combine(dest, GameFolder);
+                string extracted = Path.Combine(gameRoot, "extracted");
+                Report(24, "正在构建游戏代码（复用已解包的游戏文件，首次较慢）…");
+                BuildGameCode(extracted, data, (fraction, detail) =>
+                    Report(24 + (int)(Math.Clamp(fraction, 0, 1) * 71), detail));
+
+                string buildDir = Path.Combine(gameRoot, "build");
+                Directory.CreateDirectory(buildDir);
+                string builtLib = Path.Combine(extracted, GameLibName);
+                string builtId = builtLib + ".id";
+                if (!File.Exists(builtLib) || !File.Exists(builtId))
+                    throw new InvalidOperationException("游戏代码构建结束，但没有找到 " + GameLibName + "。");
+                string libId;
+                try
+                {
+                    libId = File.ReadAllText(builtId).Trim();
+                }
+                catch (Exception ex)
+                {
+                    throw new InvalidOperationException("无法读取构建出的 " + GameLibName + ".id：" + ex.Message, ex);
+                }
+                if (!string.Equals(libId, GameLibId, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("构建出的游戏代码与游戏版本不匹配（" + libId + "），需要 " + GameLibId + "。");
+                File.Move(builtLib, Path.Combine(buildDir, GameLibName), true);
+                File.Move(builtId, Path.Combine(buildDir, GameLibName + ".id"), true);
+                _source = gameRoot;
+                Report(96, "正在写入设置…");
+            }
 
             Save();
-            WriteMarker(dest, entries, package, packagePath);
+            WriteMarker(dest, entries, package || upgrade, packagePath);
             Report(98, "正在创建快捷方式…");
 
             CreateShortcuts();

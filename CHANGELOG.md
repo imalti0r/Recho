@@ -6,6 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-18
+
+### Added
+- Setup: upgrading an existing install no longer asks for the game files again. Choosing a folder that already
+  holds Recho keeps the game files it unpacked and only builds the game code again with the new build; the window
+  says `检测到已有安装 X → 升级到 Y` and the button reads 开始升级. Choosing game files by hand still installs those.
+  The command line does the same: `--install --dest <installed folder>` with no `--source` upgrades, and
+  `--upgrade` forces it.
+
+### Fixed
+- Setup: 选目录 / 选文件 / 浏览 no longer fail with "Value does not fall within the expected range". The default
+  source is written with forward slashes, and the folder picker hands its start folder to the shell, which refused
+  that form; the path is normalised now, and a dialog that still refuses its start folder opens without one.
+
+## [0.3.0] - 2026-12-18
+
+### Added
+- Windows: 90 and 120 FPS are paced natively, with the world updated and drawn every frame instead of every other
+  frame. The default stays 60 FPS, and 30, 45 and unlimited remain.
+
 ## [0.2.2] - 2026-12-11
 
 ### Fixed

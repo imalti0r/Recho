@@ -45,6 +45,9 @@ OLD_REFUSAL = '不能包含源码目录'
 # Refusals that name the machine rather than the rules: such a case is skipped, not failed.
 ENVIRONMENT = ('磁盘空间不足', '有一个链接（符号链接或联接点）')
 
+# A `dotnet build` has no embedded payload (package.ps1 adds it): the upgrade cases need the app inside the program.
+NO_PAYLOAD = '内嵌的程序里没有游戏程序'
+
 
 # ---------------------------------------------------------------- finding things
 
@@ -212,11 +215,17 @@ def real_tree():
 # ---------------------------------------------------------------- running the installer
 
 def run_install(exe, source, dest, root, extra=(), timeout=240):
-    """Runs the installer CLI once: ('allowed', ...) when validation passed, ('refused', ...) when it said no."""
+    """Runs the installer CLI once: ('allowed', ...) when validation passed, ('refused', ...) when it said no.
+
+    A source of None runs the upgrade form (`--install --dest ...`, no --source): an earlier install in the
+    destination is reused, which is what the upgrade cases are about.
+    """
     root.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env['RECHO_TEST_ROOT'] = str(root)
-    args = [str(exe), '--install', '--source', str(source), '--dest', str(dest), '--shortcut', '0']
+    args = [str(exe), '--install', '--dest', str(dest), '--shortcut', '0']
+    if source is not None:
+        args += ['--source', str(source)]
     args += [str(value) for value in extra]
 
     lines = []
@@ -298,6 +307,9 @@ def main():
             return
         if verdict == 'timeout':
             report(name, 'FAIL', 'the installer did not answer in time')
+        elif NO_PAYLOAD in error:
+            # A plain `dotnet build` has no payload: an upgrade needs the app inside it to build the game code.
+            report(name, 'SKIP', 'this program has no embedded payload: ' + error)
         elif any(word in error for word in ENVIRONMENT):
             report(name, 'SKIP', 'this machine: ' + error)
         else:
@@ -402,6 +414,22 @@ def main():
         unrelated.mkdir(parents=True, exist_ok=True)
         (unrelated / 'holiday.jpg').write_bytes(b'not ours')
         refused('(g) dest = a non-empty unrelated folder', tree, unrelated, words=('已经有其他文件',))
+
+        # (h)-(j): an upgrade. A destination holding an earlier install keeps its game files and only builds the game
+        # code again, so no source is chosen at all; a folder that looks installed but has no usable game files, and a
+        # plain folder, are both refused with a sentence saying to choose the game files.
+        upgrade_home = parent or scratch.make()
+        earlier = installed_layout(upgrade_home / 'upgrade', tree_files)
+        accepted('(h) upgrade: dest = an earlier install, no source', None, earlier)
+
+        broken = upgrade_home / 'broken'
+        (broken / 'game').mkdir(parents=True, exist_ok=True)
+        (broken / 'recho-install.json').write_text(json.dumps({'app': 'Recho', 'version': 'test'}), encoding='utf-8')
+        refused('(i) upgrade: the earlier install has no game files', None, broken,
+                any_of=('游戏文件不完整', '没有已安装的 Recho'))
+
+        refused('(j) upgrade: a plain folder is not an install', None, scratch.make() / 'plain',
+                words=('没有已安装的 Recho',))
     finally:
         scratch.close()
 
