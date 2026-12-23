@@ -1,6 +1,8 @@
 # Recho
 
-Recho 是《塞尔达传说 智慧的再现》的 Windows 桌面启动器，提供简体中文安装向导，支持 **90 和 120 FPS 原生运行**。游戏每帧更新并独立渲染，无需插帧。
+Recho 是《塞尔达传说：智慧的再现》的 Windows 桌面启动器，提供安装向导，支持 **90 和 120 FPS 原生运行**。游戏每帧更新并独立渲染，无需插帧。
+
+**简体中文** · [繁體中文](README.zh-Hant.md) · [English](README.en.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md) · [Русский](README.ru.md)
 
 [下载安装包](https://github.com/imalti0r/Recho/releases/latest/download/Recho-Setup.exe) · [查看版本说明](https://github.com/imalti0r/Recho/releases/latest) · [反馈问题](https://github.com/imalti0r/Recho/issues)
 
@@ -50,6 +52,10 @@ Recho 是《塞尔达传说 智慧的再现》的 Windows 桌面启动器，提�
 ## 反馈问题
 
 请在 [Issues](https://github.com/imalti0r/Recho/issues) 中写明 Recho 版本、显卡型号、驱动版本、分辨率、帧率档位和复现步骤。可以附上 `eowrecomp.log` 中的相关片段，提交前请隐去个人路径，不要上传游戏文件、密钥或存档。
+
+## 界面语言
+
+安装器与启动器提供十种语言。窗口默认跟随 Windows 的显示语言，可以在窗口右上角的语言框里切换，也可以用 `--lang <代码>` 指定（例如 `--lang ja`）。在已安装的启动器里切换时，同一语言也会写入 `larecomp.ini` 的 `language`，游戏内文本与游戏菜单随之切换；之后仍可在游戏菜单的 Language 一行单独修改。
 
 ## 许可
 

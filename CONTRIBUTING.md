@@ -113,6 +113,8 @@ None of these need game files unless they say so. CI runs most of them on every 
 ([docs/ci.md](docs/ci.md)).
 
 - `python3 tools/menu_strings.py check`: what each menu language is missing (untranslated text shows in English).
+- `python3 tools/desktop_strings.py check`: the same for the setup and launcher's ten language tables
+  (`tools/desktop/lang/*.json`).
 - `python3 tools/test_save.py`: the save handlers commit and reload, and a failed save keeps the last one.
 - `python3 tools/test_build_cache.py` and `python3 tools/test_gamebuild_resume.py`: the game code build's cache and
   resume.

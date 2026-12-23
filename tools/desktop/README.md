@@ -123,6 +123,18 @@ Recho-Setup.exe --install --source <目录或本体包> [--update <更新包>] [
 - 设环境变量 `RECHO_TEST_ROOT=<目录>` 时，数据目录与快捷方式都写在该目录下（不碰真实的 `%LOCALAPPDATA%` 与桌面/开始菜单），
   方便做隔离测试。
 
+## 界面语言
+
+界面文字有十种语言：简体中文（源文本）、繁體中文、English、日本語、한국어、Español、Français、Deutsch、
+Português (Brasil)、Русский。窗口默认跟随 Windows 的显示语言，也可以在右上角的语言框里切换，或用 `--lang <代码>`
+（或环境变量 `RECHO_LANG`）指定，例如 `--lang ja`。玩家的选择存在 `<数据根目录>/ui.json`（设了 `RECHO_TEST_ROOT`
+时就在该目录下）。在已安装的启动器里切换界面语言时，`larecomp.ini` 的 `language` 行会同步写成同一语言（游戏文本
+与游戏内菜单的语言）；游戏内菜单的 Language 行之后仍可单独修改，启动器不会覆盖它。
+
+文字在 `Strings.cs` 里按简体中文源文本查表，表是 `lang/<代码>.json`（嵌入程序）。新文字用 `Strings.T("…")` /
+`Strings.F("…", …)` / XAML 的 `{local:T '…'}`；`python tools/desktop_strings.py check` 列出各语言表缺的、多了的、
+占位符不一致的条目，`merge <代码> <json>` 把译文并进表。没有译文的键显示中文原文。
+
 ## 升级已有安装
 
 安装位置已经是一个旧的 Recho 时，界面会自动进入升级模式：游戏文件那几行收起，按钮变成「开始升级」，并在下面写明
@@ -217,6 +229,8 @@ powershell -ExecutionPolicy Bypass -File tools/desktop/package.ps1 `
 | `Recho.csproj` | WPF 前端工程，把 payload 作为嵌入资源打进去 |
 | `Engine.cs` | 安装/启动逻辑：校验游戏文件、解包与构建、写设置、启动游戏、卸载 |
 | `SwitchPackage.cs` | NSP / XCI / NSZ / XCZ 读取：密钥、CNMT、控制数据、NCZ 解压、解包 ExeFS/RomFS（LibHac） |
-| `MainWindow.xaml(.cs)` | 安装向导与启动器界面（简体中文） |
+| `MainWindow.xaml(.cs)` | 安装向导与启动器界面（文字经 `Strings.cs` 查表，十种语言） |
+| `Strings.cs` | 界面文字表与语言选择（`--lang` / `RECHO_LANG` / `ui.json` / 系统语言），`UiPrefs` 存玩家选的语言 |
+| `lang/*.json` | 十种语言的界面文字表（键是简体中文源文本），`python tools/desktop_strings.py check` 检查缺漏 |
 | `Landscape.cs` | 窗口背景绘制 |
 | `THIRD_PARTY_NOTICES.txt` | 随包附带的第三方许可说明（LibHac、ZstdSharp、nx_extract、zig） |

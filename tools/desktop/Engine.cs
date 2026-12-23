@@ -433,13 +433,13 @@ public sealed class Engine
     public string Validate()
     {
         if (!UpscalerWords.Contains(_upscaler ?? "", StringComparer.Ordinal))
-            return "放大方式无效（只能是 fsr1、dlss、bilinear 或 native）。";
+            return Strings.T("放大方式无效（只能是 fsr1、dlss、bilinear 或 native）。");
         if (!ResolutionWords.Contains(_resolution ?? "", StringComparer.Ordinal))
-            return "分辨率无效（只能是 match、720p、1080p、1440p、1620p、1800p 或 2160p）。";
+            return Strings.T("分辨率无效（只能是 match、720p、1080p、1440p、1620p、1800p 或 2160p）。");
         if (!FrameRates.Contains(_fpsCap))
-            return "帧率无效（只能是 30、45、60、90、120 或不限）。";
+            return Strings.T("帧率无效（只能是 30、45、60、90、120 或不限）。");
         if (_dlssQuality < 0 || _dlssQuality >= DlssQualityWords.Length)
-            return "DLSS 档位无效（只能是 auto、dlaa、quality、balanced、performance 或 ultra）。";
+            return Strings.T("DLSS 档位无效（只能是 auto、dlaa、quality、balanced、performance 或 ultra）。");
 
         string source = (_source ?? "").Trim();
         if (_upgrade)
@@ -447,14 +447,14 @@ public sealed class Engine
             // An upgrade keeps the earlier install's own game files: whatever the source box still shows is not read.
             return ValidateUpgrade();
         }
-        if (source.Length == 0) return "请选择游戏文件所在的目录，或 NSP / XCI / NSZ 游戏文件。";
+        if (source.Length == 0) return Strings.T("请选择游戏文件所在的目录，或 NSP / XCI / NSZ 游戏文件。");
         if (SwitchPackage.IsPackageFile(source)) return ValidatePackage(source);
-        if (File.Exists(source)) return "不支持的游戏文件格式：只支持 NSP、XCI、NSZ、XCZ。";
-        if (!Directory.Exists(source)) return "找不到这个目录：" + source;
+        if (File.Exists(source)) return Strings.T("不支持的游戏文件格式：只支持 NSP、XCI、NSZ、XCZ。");
+        if (!Directory.Exists(source)) return Strings.F("找不到这个目录：{0}", source);
 
         string main = Path.Combine(source, "extracted", "exefs", "main");
         if (!File.Exists(main))
-            return "这个目录里没有 extracted/exefs/main：请选择解包好游戏文件的 Recho 目录。";
+            return Strings.T("这个目录里没有 extracted/exefs/main：请选择解包好游戏文件的 Recho 目录。");
 
         string buildId;
         try
@@ -463,22 +463,22 @@ public sealed class Engine
         }
         catch (Exception ex)
         {
-            return "无法读取游戏程序：" + ex.Message;
+            return Strings.F("无法读取游戏程序：{0}", ex.Message);
         }
         if (buildId == null)
-            return "extracted/exefs/main 不是游戏程序（没有 NSO0 文件头）。";
+            return Strings.T("extracted/exefs/main 不是游戏程序（没有 NSO0 文件头）。");
         if (!string.Equals(buildId, BuildId, StringComparison.OrdinalIgnoreCase))
-            return "游戏版本不符：需要 1.1.0（" + BuildId + "），这个目录里是 " + buildId + "。";
+            return Strings.F("游戏版本不符：需要 1.1.0（{0}），这个目录里是 {1}。", BuildId, buildId);
 
         if (!Directory.Exists(Path.Combine(source, "extracted", "romfs")))
-            return "这个目录里没有 extracted/romfs：游戏文件不完整。";
+            return Strings.T("这个目录里没有 extracted/romfs：游戏文件不完整。");
 
         string lib = Path.Combine(source, "build", GameLibName);
         if (!File.Exists(lib))
-            return "缺少 build/eowgame.dll：请先在源码目录里编译游戏代码（make GEN=generated-eow）。";
+            return Strings.T("缺少 build/eowgame.dll：请先在源码目录里编译游戏代码（make GEN=generated-eow）。");
         string libIdPath = lib + ".id";
         if (!File.Exists(libIdPath))
-            return "缺少 build/eowgame.dll.id：游戏代码需要重新编译。";
+            return Strings.T("缺少 build/eowgame.dll.id：游戏代码需要重新编译。");
         string libId;
         try
         {
@@ -486,13 +486,13 @@ public sealed class Engine
         }
         catch (Exception ex)
         {
-            return "无法读取 build/eowgame.dll.id：" + ex.Message;
+            return Strings.F("无法读取 build/eowgame.dll.id：{0}", ex.Message);
         }
         if (!string.Equals(libId, GameLibId, StringComparison.OrdinalIgnoreCase))
         {
             if (libId.EndsWith("-" + BuildId, StringComparison.OrdinalIgnoreCase))
-                return "eowgame.dll 是别的构建生成的（" + libId + "），请在这个源码目录里重新编译。";
-            return "eowgame.dll 与游戏版本不匹配（" + libId + "），需要 " + GameLibId + "。";
+                return Strings.F("eowgame.dll 是别的构建生成的（{0}），请在这个源码目录里重新编译。", libId);
+            return Strings.F("eowgame.dll 与游戏版本不匹配（{0}），需要 {1}。", libId, GameLibId);
         }
 
         return ValidateDestination(source);
@@ -508,8 +508,8 @@ public sealed class Engine
     private string ValidateUpgrade()
     {
         string destination = (_destination ?? "").Trim();
-        if (destination.Length == 0) return "请选择安装位置，例如 " + SuggestFolder(null) + "。";
-        if (!Path.IsPathRooted(destination)) return "安装位置必须是完整路径，例如 " + SuggestFolder(null) + "。";
+        if (destination.Length == 0) return Strings.F("请选择安装位置，例如 {0}。", SuggestFolder(null));
+        if (!Path.IsPathRooted(destination)) return Strings.F("安装位置必须是完整路径，例如 {0}。", SuggestFolder(null));
 
         string full;
         try
@@ -518,15 +518,15 @@ public sealed class Engine
         }
         catch (Exception)
         {
-            return "安装位置无效，请换一个文件夹，例如 " + SuggestFolder(null) + "。";
+            return Strings.F("安装位置无效，请换一个文件夹，例如 {0}。", SuggestFolder(null));
         }
 
-        if (!IsOurs(full)) return "这个文件夹里没有已安装的 Recho，请选择游戏文件后再安装。";
+        if (!IsOurs(full)) return Strings.T("这个文件夹里没有已安装的 Recho，请选择游戏文件后再安装。");
 
         string game = Path.Combine(full, GameFolder);
         string main = Path.Combine(game, "extracted", "exefs", "main");
         if (!File.Exists(main))
-            return "安装目录里的游戏文件不完整（缺少 " + main + "）：请选择游戏文件后重新安装。";
+            return Strings.F("安装目录里的游戏文件不完整（缺少 {0}）：请选择游戏文件后重新安装。", main);
 
         string buildId;
         try
@@ -535,18 +535,18 @@ public sealed class Engine
         }
         catch (Exception ex)
         {
-            return "无法读取安装目录里的游戏程序：" + ex.Message + " 请选择游戏文件后重新安装。";
+            return Strings.F("无法读取安装目录里的游戏程序：{0} 请选择游戏文件后重新安装。", ex.Message);
         }
         if (buildId == null)
-            return "安装目录里的游戏程序无效（没有 NSO0 文件头）：请选择游戏文件后重新安装。";
+            return Strings.T("安装目录里的游戏程序无效（没有 NSO0 文件头）：请选择游戏文件后重新安装。");
         if (!string.Equals(buildId, BuildId, StringComparison.OrdinalIgnoreCase))
-            return "安装目录里的游戏版本不符：需要 1.1.0（" + BuildId + "），这里是 " + buildId + "。";
+            return Strings.F("安装目录里的游戏版本不符：需要 1.1.0（{0}），这里是 {1}。", BuildId, buildId);
 
         if (!Directory.Exists(Path.Combine(game, "extracted", "romfs")))
-            return "安装目录里的游戏文件不完整（缺少 game/extracted/romfs）：请选择游戏文件后重新安装。";
+            return Strings.T("安装目录里的游戏文件不完整（缺少 game/extracted/romfs）：请选择游戏文件后重新安装。");
 
         if (!HasPayloadGameExe())
-            return "安装包不完整：内嵌的程序里没有游戏程序 " + GameExeName + "。";
+            return Strings.F("安装包不完整：内嵌的程序里没有游戏程序 {0}。", GameExeName);
 
         return CheckSpace("", "");
     }
@@ -594,24 +594,24 @@ public sealed class Engine
     /// <summary>Checks a game package (base, optional update, prod.keys) before anything is written.</summary>
     private string ValidatePackage(string source)
     {
-        if (!File.Exists(source)) return "找不到游戏文件：" + source;
+        if (!File.Exists(source)) return Strings.F("找不到游戏文件：{0}", source);
         string keys = (_keys ?? "").Trim();
-        if (keys.Length == 0) return "请选择密钥文件（prod.keys）。";
-        if (!File.Exists(keys)) return "找不到密钥文件：" + keys;
+        if (keys.Length == 0) return Strings.T("请选择密钥文件（prod.keys）。");
+        if (!File.Exists(keys)) return Strings.F("找不到密钥文件：{0}", keys);
         string keyError = SwitchPackage.KeyError(keys);
         if (keyError.Length > 0) return keyError;
 
         PackageInspection baseInfo = InspectCached(source);
-        if (baseInfo.Error.Length > 0) return "本体文件：" + baseInfo.Error;
-        if (!baseInfo.HasApplication) return "本体文件里没有游戏内容（Application）。";
+        if (baseInfo.Error.Length > 0) return Strings.F("本体文件：{0}", baseInfo.Error);
+        if (!baseInfo.HasApplication) return Strings.T("本体文件里没有游戏内容（Application）。");
         if (!string.Equals(baseInfo.BaseTitleId, SwitchPackage.GameTitleId, StringComparison.OrdinalIgnoreCase))
-            return "这不是《塞尔达传说：智慧的再现》的本体（title ID " + baseInfo.BaseTitleId + "）。";
+            return Strings.F("这不是《塞尔达传说：智慧的再现》的本体（title ID {0}）。", baseInfo.BaseTitleId);
 
         string update = (_update ?? "").Trim();
         if (update.Length > 0)
         {
-            if (!SwitchPackage.IsPackageFile(update)) return "更新包格式不支持：只支持 NSP、XCI、NSZ、XCZ。";
-            if (!File.Exists(update)) return "找不到更新包：" + update;
+            if (!SwitchPackage.IsPackageFile(update)) return Strings.T("更新包格式不支持：只支持 NSP、XCI、NSZ、XCZ。");
+            if (!File.Exists(update)) return Strings.F("找不到更新包：{0}", update);
         }
 
         // Effective version: the update's control data when there is one; a merged package brings its own patch.
@@ -619,20 +619,20 @@ public sealed class Engine
         if (update.Length > 0)
         {
             updateInfo = InspectCached(update);
-            if (updateInfo.Error.Length > 0) return "更新包：" + updateInfo.Error;
-            if (!updateInfo.HasPatch) return "更新包里没有更新补丁（Patch）。";
+            if (updateInfo.Error.Length > 0) return Strings.F("更新包：{0}", updateInfo.Error);
+            if (!updateInfo.HasPatch) return Strings.T("更新包里没有更新补丁（Patch）。");
         }
         PackageInspection newest = updateInfo ?? baseInfo;
         if (newest.HasPatch && !string.Equals(newest.PatchTitleId, SwitchPackage.GameUpdateTitleId, StringComparison.OrdinalIgnoreCase))
-            return (updateInfo != null ? "这个更新包不属于《智慧的再现》（title ID " : "这个合并包里的更新内容不属于《智慧的再现》（title ID ") +
-                   newest.PatchTitleId + "）。";
+            return Strings.F(updateInfo != null ? "这个更新包不属于《智慧的再现》（title ID {0}）。"
+                                                : "这个合并包里的更新内容不属于《智慧的再现》（title ID {0}）。",
+                            newest.PatchTitleId);
         string version = newest.DisplayVersion;
-        if (version.Length == 0) return "无法读取游戏版本：请确认密钥文件（prod.keys）与游戏文件匹配。";
+        if (version.Length == 0) return Strings.T("无法读取游戏版本：请确认密钥文件（prod.keys）与游戏文件匹配。");
         if (!string.Equals(version, SwitchPackage.RequiredVersion, StringComparison.Ordinal))
         {
-            if (updateInfo != null) return "游戏版本不符：更新包是 " + version + "，需要 " + SwitchPackage.RequiredVersion + "。";
-            return "游戏版本不符：所选游戏文件是 " + version + "，需要 " + SwitchPackage.RequiredVersion +
-                   "。请再选择 1.1.0 更新包（NSP / NSZ）。";
+            if (updateInfo != null) return Strings.F("游戏版本不符：更新包是 {0}，需要 {1}。", version, SwitchPackage.RequiredVersion);
+            return Strings.F("游戏版本不符：所选游戏文件是 {0}，需要 {1}。请再选择 1.1.0 更新包（NSP / NSZ）。", version, SwitchPackage.RequiredVersion);
         }
 
         string destinationError = ValidateDestination(source);
@@ -655,7 +655,7 @@ public sealed class Engine
             if (SwitchPackage.IsCompressedFile(basePath) || SwitchPackage.IsCompressedFile(updatePath)) needed += 7L << 30;
             if (free < needed)
             {
-                return "安装位置所在磁盘空间不足：需要约 " + (needed >> 30) + " GB 可用空间，当前只有 " + (free >> 30) + " GB。";
+                return Strings.F("安装位置所在磁盘空间不足：需要约 {0} GB 可用空间，当前只有 {1} GB。", (needed >> 30), (free >> 30));
             }
         }
         catch
@@ -679,7 +679,7 @@ public sealed class Engine
     {
         if (Installed) return;
         string exe = Path.Combine(Destination, LauncherName);
-        if (!File.Exists(exe)) throw new InvalidOperationException("还没有安装：找不到 " + exe + "。");
+        if (!File.Exists(exe)) throw new InvalidOperationException(Strings.F("还没有安装：找不到 {0}。", exe));
         Process.Start(new ProcessStartInfo(exe)
         {
             UseShellExecute = true,
@@ -693,68 +693,15 @@ public sealed class Engine
     /// </summary>
     public void Save()
     {
-        Directory.CreateDirectory(DataDir);
-        string path = Path.Combine(DataDir, SettingsName);
-        string text = "";
-        try
+        WriteSettings(new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            if (File.Exists(path)) text = File.ReadAllText(path);
-        }
-        catch (Exception ex)
-        {
-            throw new InvalidOperationException("无法读取设置文件 " + path + "：" + ex.Message, ex);
-        }
-
-        var wanted = new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-                ["upscaler"] = _upscaler,
+            ["upscaler"] = _upscaler,
             ["dlss_experimental"] = string.Equals(_upscaler, "dlss", StringComparison.Ordinal) ? "1" : "0",
             ["dlss_quality"] = _dlssQuality.ToString(CultureInfo.InvariantCulture),
             ["resolution"] = _resolution,
             ["fps_cap"] = _fpsCap.ToString(CultureInfo.InvariantCulture),
             ["dynamic_resolution"] = "0",
-        };
-
-        string eol = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
-        var lines = new List<string>();
-        if (text.Length > 0)
-        {
-            lines.AddRange(text.Replace("\r\n", "\n").Split('\n'));
-            if (lines.Count > 0 && lines[lines.Count - 1].Length == 0) lines.RemoveAt(lines.Count - 1);
-        }
-
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < lines.Count; i++)
-        {
-            if (!TryKey(lines[i], out string key) || !wanted.ContainsKey(key)) continue;
-            lines[i] = key + " = " + wanted[key];
-            seen.Add(key);
-        }
-        if (lines.Count == 0)
-            lines.Add("# Recho settings (the in-game menu writes the rest: F1, Esc, or Minus+Plus on a controller)");
-        foreach (string key in ManagedKeys)
-            if (!seen.Contains(key)) lines.Add(key + " = " + wanted[key]);
-
-        var builder = new StringBuilder();
-        foreach (string line in lines) builder.Append(line).Append(eol);
-
-        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temp, builder.ToString(), new UTF8Encoding(false));
-            File.Move(temp, path, true);
-        }
-        catch (Exception ex)
-        {
-            try
-            {
-                if (File.Exists(temp)) File.Delete(temp);
-            }
-            catch
-            {
-            }
-            throw new InvalidOperationException("无法写入设置文件 " + path + "：" + ex.Message, ex);
-        }
+        }, ManagedKeys);
 
         // The installed launcher may be pointed at another source tree: the marker carries it, so the next start
         // (and the next reinstall) reads the tree the player actually chose.
@@ -801,6 +748,79 @@ public sealed class Engine
     }
 
     /// <summary>
+    /// Sets larecomp.ini's <c>language</c> line - the language of the game's text and of its in-game menu - and leaves
+    /// every other line as it was. Written once, when the player picks a language for the window; the game's own
+    /// Language row (runtime/settings.c) may change it again later, and this front end never touches it afterwards.
+    /// </summary>
+    public void SetGameLanguage(string gameCode)
+    {
+        if (string.IsNullOrEmpty(gameCode)) return;
+        WriteSettings(new Dictionary<string, string>(StringComparer.Ordinal) { ["language"] = gameCode },
+                      new[] { "language" });
+    }
+
+    /// <summary>
+    /// Rewrites the given keys of larecomp.ini and keeps every other line exactly as it was (the in-game menu writes
+    /// dozens of keys here, and a launcher that rewrote the file would drop the player's own choices). A key the file
+    /// does not have is appended.
+    /// </summary>
+    private void WriteSettings(Dictionary<string, string> wanted, string[] order)
+    {
+        Directory.CreateDirectory(DataDir);
+        string path = Path.Combine(DataDir, SettingsName);
+        string text = "";
+        try
+        {
+            if (File.Exists(path)) text = File.ReadAllText(path);
+        }
+        catch (Exception ex)
+        {
+            throw new InvalidOperationException(Strings.F("无法读取设置文件 {0}：{1}", path, ex.Message), ex);
+        }
+
+        string eol = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
+        var lines = new List<string>();
+        if (text.Length > 0)
+        {
+            lines.AddRange(text.Replace("\r\n", "\n").Split('\n'));
+            if (lines.Count > 0 && lines[lines.Count - 1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (!TryKey(lines[i], out string key) || !wanted.ContainsKey(key)) continue;
+            lines[i] = key + " = " + wanted[key];
+            seen.Add(key);
+        }
+        if (lines.Count == 0)
+            lines.Add("# Recho settings (the in-game menu writes the rest: F1, Esc, or Minus+Plus on a controller)");
+        foreach (string key in order)
+            if (!seen.Contains(key)) lines.Add(key + " = " + wanted[key]);
+
+        var builder = new StringBuilder();
+        foreach (string line in lines) builder.Append(line).Append(eol);
+
+        string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp, builder.ToString(), new UTF8Encoding(false));
+            File.Move(temp, path, true);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
+            catch
+            {
+            }
+            throw new InvalidOperationException(Strings.F("无法写入设置文件 {0}：{1}", path, ex.Message), ex);
+        }
+    }
+
+    /// <summary>
     /// Starts the game straight from the source tree: the extracted files and build/eowgame.dll are passed where they
     /// are, and the data folder is only where saves, larecomp.ini and fonts live. No update check, and the in-game start
     /// screen skipped (this front end is that start screen). Returns at once; the caller may watch the process.
@@ -808,16 +828,16 @@ public sealed class Engine
     public Process Play()
     {
         string exe = GameExePath;
-        if (!File.Exists(exe)) throw new InvalidOperationException("还没有安装：找不到游戏程序，请先安装。");
+        if (!File.Exists(exe)) throw new InvalidOperationException(Strings.T("还没有安装：找不到游戏程序，请先安装。"));
 
         string source = (_source ?? "").Trim();
-        if (source.Length == 0) throw new InvalidOperationException("请选择游戏文件所在的目录。");
+        if (source.Length == 0) throw new InvalidOperationException(Strings.T("请选择游戏文件所在的目录。"));
         string extracted = Path.GetFullPath(Path.Combine(source, "extracted"));
         if (!File.Exists(Path.Combine(extracted, "exefs", "main")))
-            throw new InvalidOperationException("游戏文件不完整：源目录里没有 extracted/exefs/main，请检查游戏文件。");
+            throw new InvalidOperationException(Strings.T("游戏文件不完整：源目录里没有 extracted/exefs/main，请检查游戏文件。"));
         string lib = Path.GetFullPath(Path.Combine(source, "build", GameLibName));
         if (!File.Exists(lib))
-            throw new InvalidOperationException("游戏文件不完整：源目录里没有 build/eowgame.dll，请先编译游戏代码。");
+            throw new InvalidOperationException(Strings.T("游戏文件不完整：源目录里没有 build/eowgame.dll，请先编译游戏代码。"));
 
         string data = DataDir;
         Directory.CreateDirectory(data);
@@ -841,7 +861,7 @@ public sealed class Engine
         start.Environment["LARECOMP_NO_UPDATE_CHECK"] = "1";
 
         Process process = Process.Start(start);
-        if (process == null) throw new InvalidOperationException("无法启动游戏。");
+        if (process == null) throw new InvalidOperationException(Strings.T("无法启动游戏。"));
         return process;
     }
 
@@ -853,14 +873,14 @@ public sealed class Engine
     /// </summary>
     public void Uninstall()
     {
-        if (!Installed) throw new InvalidOperationException("只有在已安装的启动器里才能卸载。");
+        if (!Installed) throw new InvalidOperationException(Strings.T("只有在已安装的启动器里才能卸载。"));
         string dest = Path.GetFullPath(Destination);
-        if (!IsOurs(dest)) throw new InvalidOperationException("这个文件夹不是 Recho 的安装目录，已停止。");
-        if (HasReparseAncestor(dest)) throw new InvalidOperationException("安装目录的路径里有一个链接，已停止。");
+        if (!IsOurs(dest)) throw new InvalidOperationException(Strings.T("这个文件夹不是 Recho 的安装目录，已停止。"));
+        if (HasReparseAncestor(dest)) throw new InvalidOperationException(Strings.T("安装目录的路径里有一个链接，已停止。"));
 
         List<string> payload = PayloadEntryPaths();
         if (payload.Count == 0)
-            throw new InvalidOperationException("安装包不完整，无法安全卸载（请手动删除 " + dest + "）。");
+            throw new InvalidOperationException(Strings.F("安装包不完整，无法安全卸载（请手动删除 {0}）。", dest));
 
         string app = Path.GetFullPath(Path.Combine(dest, AppFolder));
         var failed = new List<string>();
@@ -967,7 +987,7 @@ public sealed class Engine
         else ScheduleRemoval(exe, dest);
 
         if (failed.Count > 0)
-            throw new InvalidOperationException("卸载没有完成：有文件正在使用，请关闭 Recho 后重试（" + failed[0] + "）。");
+            throw new InvalidOperationException(Strings.F("卸载没有完成：有文件正在使用，请关闭 Recho 后重试（{0}）。", failed[0]));
     }
 
     // ---------------------------------------------------------------- install
@@ -1015,7 +1035,7 @@ public sealed class Engine
             bool package = SwitchPackage.IsPackageFile((_source ?? "").Trim());
             string packagePath = package ? _source.Trim() : "";
             bool upgrade = _upgrade;
-            Report(0, upgrade ? "正在准备升级…" : "正在准备安装…");
+            Report(0, upgrade ? Strings.T("正在准备升级…") : Strings.T("正在准备安装…"));
             Directory.CreateDirectory(dest);
             Directory.CreateDirectory(data);
 
@@ -1023,16 +1043,16 @@ public sealed class Engine
             string launcher = Path.Combine(dest, LauncherName);
             // An upgrade runs from the new setup, which writes itself over the installed launcher: that copy is running
             // (or was, a moment ago), so it is renamed first and this program takes its name.
-            if (upgrade && SamePath(self, launcher)) throw new InvalidOperationException("升级需要从安装包运行，而不是已安装的启动器。");
+            if (upgrade && SamePath(self, launcher)) throw new InvalidOperationException(Strings.T("升级需要从安装包运行，而不是已安装的启动器。"));
             if (!SamePath(self, launcher))
             {
                 if (upgrade) RenameRunningLauncher(dest);
                 File.Copy(self, launcher, true);
             }
-            Report(4, "正在释放程序文件…");
+            Report(4, Strings.T("正在释放程序文件…"));
 
-            List<string> entries = ExtractPayload(dest, fraction => Report(4 + (int)(fraction * 20), "正在释放程序文件…"));
-            Report(24, "正在复制字体…");
+            List<string> entries = ExtractPayload(dest, fraction => Report(4 + (int)(fraction * 20), Strings.T("正在释放程序文件…")));
+            Report(24, Strings.T("正在复制字体…"));
 
             CopyFonts();
             if (package)
@@ -1042,19 +1062,18 @@ public sealed class Engine
                 string gameRoot = Path.Combine(dest, GameFolder);
                 string extracted = Path.Combine(gameRoot, "extracted");
                 Directory.CreateDirectory(gameRoot);
-                Report(25, "正在解包游戏文件…");
+                Report(25, Strings.T("正在解包游戏文件…"));
                 SwitchPackage.Extract(_keys, packagePath, _update.Trim(), extracted,
                     (fraction, detail) => Report(25 + (int)(Math.Clamp(fraction, 0, 1) * 35), detail));
 
                 string main = Path.Combine(extracted, "exefs", "main");
                 string buildId = ReadBuildId(main);
                 if (buildId == null)
-                    throw new InvalidOperationException("解包后的游戏程序无效：" + main + "。");
+                    throw new InvalidOperationException(Strings.F("解包后的游戏程序无效：{0}。", main));
                 if (!string.Equals(buildId, BuildId, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("游戏版本不符：需要 1.1.0（" + BuildId + "），解包出的游戏程序是 " + buildId +
-                                                        "。请选择 1.1.0 更新包。");
+                    throw new InvalidOperationException(Strings.F("游戏版本不符：需要 1.1.0（{0}），解包出的游戏程序是 {1}。请选择 1.1.0 更新包。", BuildId, buildId));
 
-                Report(60, "正在构建游戏代码（首次较慢，请耐心等待）…");
+                Report(60, Strings.T("正在构建游戏代码（首次较慢，请耐心等待）…"));
                 BuildGameCode(extracted, data, (fraction, detail) =>
                     Report(60 + (int)(Math.Clamp(fraction, 0, 1) * 35), detail));
 
@@ -1063,7 +1082,7 @@ public sealed class Engine
                 string builtLib = Path.Combine(extracted, GameLibName);
                 string builtId = builtLib + ".id";
                 if (!File.Exists(builtLib) || !File.Exists(builtId))
-                    throw new InvalidOperationException("游戏代码构建结束，但没有找到 " + GameLibName + "。");
+                    throw new InvalidOperationException(Strings.F("游戏代码构建结束，但没有找到 {0}。", GameLibName));
                 string libId;
                 try
                 {
@@ -1071,14 +1090,14 @@ public sealed class Engine
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidOperationException("无法读取构建出的 " + GameLibName + ".id：" + ex.Message, ex);
+                    throw new InvalidOperationException(Strings.F("无法读取构建出的 {0}.id：{1}", GameLibName, ex.Message), ex);
                 }
                 if (!string.Equals(libId, GameLibId, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("构建出的游戏代码与游戏版本不匹配（" + libId + "），需要 " + GameLibId + "。");
+                    throw new InvalidOperationException(Strings.F("构建出的游戏代码与游戏版本不匹配（{0}），需要 {1}。", libId, GameLibId));
                 File.Move(builtLib, Path.Combine(buildDir, GameLibName), true);
                 File.Move(builtId, Path.Combine(buildDir, GameLibName + ".id"), true);
                 _source = gameRoot;
-                Report(96, "正在写入设置…");
+                Report(96, Strings.T("正在写入设置…"));
             }
             else if (upgrade)
             {
@@ -1086,7 +1105,7 @@ public sealed class Engine
                 // upgrade costs the compilation and nothing else. <install>/game/build keeps the result.
                 string gameRoot = Path.Combine(dest, GameFolder);
                 string extracted = Path.Combine(gameRoot, "extracted");
-                Report(24, "正在构建游戏代码（复用已解包的游戏文件，首次较慢）…");
+                Report(24, Strings.T("正在构建游戏代码（复用已解包的游戏文件，首次较慢）…"));
                 BuildGameCode(extracted, data, (fraction, detail) =>
                     Report(24 + (int)(Math.Clamp(fraction, 0, 1) * 71), detail));
 
@@ -1095,7 +1114,7 @@ public sealed class Engine
                 string builtLib = Path.Combine(extracted, GameLibName);
                 string builtId = builtLib + ".id";
                 if (!File.Exists(builtLib) || !File.Exists(builtId))
-                    throw new InvalidOperationException("游戏代码构建结束，但没有找到 " + GameLibName + "。");
+                    throw new InvalidOperationException(Strings.F("游戏代码构建结束，但没有找到 {0}。", GameLibName));
                 string libId;
                 try
                 {
@@ -1103,22 +1122,22 @@ public sealed class Engine
                 }
                 catch (Exception ex)
                 {
-                    throw new InvalidOperationException("无法读取构建出的 " + GameLibName + ".id：" + ex.Message, ex);
+                    throw new InvalidOperationException(Strings.F("无法读取构建出的 {0}.id：{1}", GameLibName, ex.Message), ex);
                 }
                 if (!string.Equals(libId, GameLibId, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("构建出的游戏代码与游戏版本不匹配（" + libId + "），需要 " + GameLibId + "。");
+                    throw new InvalidOperationException(Strings.F("构建出的游戏代码与游戏版本不匹配（{0}），需要 {1}。", libId, GameLibId));
                 File.Move(builtLib, Path.Combine(buildDir, GameLibName), true);
                 File.Move(builtId, Path.Combine(buildDir, GameLibName + ".id"), true);
                 _source = gameRoot;
-                Report(96, "正在写入设置…");
+                Report(96, Strings.T("正在写入设置…"));
             }
 
             Save();
             WriteMarker(dest, entries, package || upgrade, packagePath);
-            Report(98, "正在创建快捷方式…");
+            Report(98, Strings.T("正在创建快捷方式…"));
 
             CreateShortcuts();
-            Report(100, "安装完成");
+            Report(100, Strings.T("安装完成"));
         }
         catch (InvalidOperationException)
         {
@@ -1126,7 +1145,7 @@ public sealed class Engine
         }
         catch (Exception ex)
         {
-            throw new InvalidOperationException("安装失败：" + ex.Message, ex);
+            throw new InvalidOperationException(Strings.F("安装失败：{0}", ex.Message), ex);
         }
     }
 
@@ -1138,7 +1157,7 @@ public sealed class Engine
     private void BuildGameCode(string gameDir, string dataDir, Action<double, string> report)
     {
         string exe = GameExePath;
-        if (!File.Exists(exe)) throw new InvalidOperationException("安装包不完整：找不到游戏程序 " + exe + "。");
+        if (!File.Exists(exe)) throw new InvalidOperationException(Strings.F("安装包不完整：找不到游戏程序 {0}。", exe));
         var start = new ProcessStartInfo(exe)
         {
             UseShellExecute = false,
@@ -1173,7 +1192,7 @@ public sealed class Engine
                 string step = space < 0 ? "" : rest.Substring(space + 1).Trim();
                 if (!double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)) return;
                 fraction = Math.Clamp(value, 0, 1);
-                report(fraction, "正在构建游戏代码：" + SetupStepText(step));
+                report(fraction, Strings.F("正在构建游戏代码：{0}", SetupStepText(step)));
             }
             else if (line.StartsWith("error ", StringComparison.Ordinal))
             {
@@ -1192,13 +1211,13 @@ public sealed class Engine
         {
             string why;
             lock (gate) why = lastError;
-            if (string.IsNullOrEmpty(why)) why = "游戏代码构建失败（退出码 " + process.ExitCode + "）";
+            if (string.IsNullOrEmpty(why)) why = Strings.F("游戏代码构建失败（退出码 {0}）", process.ExitCode);
             string log = Path.Combine(dataDir, "eowrecomp.log");
-            throw new InvalidOperationException(why + (File.Exists(log) ? "（详细日志见 " + log + "）" : ""));
+            throw new InvalidOperationException(why + (File.Exists(log) ? Strings.F("（详细日志见 {0}）", log) : ""));
         }
         if (!File.Exists(Path.Combine(gameDir, GameLibName)))
-            throw new InvalidOperationException("游戏代码构建结束，但没有生成 " + GameLibName + "。");
-        report(1.0, "正在构建游戏代码：完成");
+            throw new InvalidOperationException(Strings.F("游戏代码构建结束，但没有生成 {0}。", GameLibName));
+        report(1.0, Strings.T("正在构建游戏代码：完成"));
     }
 
     /// <summary>The setup step names eowrecomp --prepare prints, in the window's language.</summary>
@@ -1206,17 +1225,17 @@ public sealed class Engine
     {
         switch (step)
         {
-            case "Checking completed build files...": return "检查构建缓存…";
-            case "Reading the game code...": return "读取游戏代码…";
-            case "Resuming compilation...": return "继续编译…";
-            case "Recompiling...": return "重编译…";
-            case "Finishing...": return "收尾…";
-            case "Preparing shaders": return "准备着色器…";
-            case "Copying the game files...": return "复制游戏文件…";
-            case "Looking for the game files...": return "查找游戏文件…";
-            case "Game files ready.": return "准备完成";
-            case "Ready to play": return "完成";
-            default: return step.Length > 0 ? step : "编译中…";
+            case "Checking completed build files...": return Strings.T("检查构建缓存…");
+            case "Reading the game code...": return Strings.T("读取游戏代码…");
+            case "Resuming compilation...": return Strings.T("继续编译…");
+            case "Recompiling...": return Strings.T("重编译…");
+            case "Finishing...": return Strings.T("收尾…");
+            case "Preparing shaders": return Strings.T("准备着色器…");
+            case "Copying the game files...": return Strings.T("复制游戏文件…");
+            case "Looking for the game files...": return Strings.T("查找游戏文件…");
+            case "Game files ready.": return Strings.T("准备完成");
+            case "Ready to play": return Strings.T("完成");
+            default: return step.Length > 0 ? step : Strings.T("编译中…");
         }
     }
 
@@ -1230,7 +1249,7 @@ public sealed class Engine
         Directory.CreateDirectory(app);
         var written = new List<string>();
         using (ZipArchive zip = OpenPayload() ?? throw new InvalidOperationException(
-                   "安装包不完整：缺少内置文件包。请用 tools/desktop/package.ps1 重新生成 Recho-Setup.exe。"))
+                   Strings.T("安装包不完整：缺少内置文件包。请用 tools/desktop/package.ps1 重新生成 Recho-Setup.exe。")))
         {
             List<ZipArchiveEntry> entries = zip.Entries.Where(e => !string.IsNullOrEmpty(e.Name)).ToList();
             for (int i = 0; i < entries.Count; i++)
@@ -1239,7 +1258,7 @@ public sealed class Engine
                 string relative = entry.FullName.Replace('\\', '/');
                 string to = Path.GetFullPath(Path.Combine(app, relative.Replace('/', Path.DirectorySeparatorChar)));
                 if (!Under(to, app) || string.Equals(to, app, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidOperationException("安装包内容异常（路径越界），已停止。");
+                    throw new InvalidOperationException(Strings.T("安装包内容异常（路径越界），已停止。"));
                 string dir = Path.GetDirectoryName(to);
                 if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
                 entry.ExtractToFile(to, true);
@@ -1363,7 +1382,7 @@ public sealed class Engine
         string dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
         Type shellType = Type.GetTypeFromProgID("WScript.Shell");
-        if (shellType == null) throw new InvalidOperationException("系统不支持创建快捷方式（WScript.Shell 不可用）。");
+        if (shellType == null) throw new InvalidOperationException(Strings.T("系统不支持创建快捷方式（WScript.Shell 不可用）。"));
         object shell = Activator.CreateInstance(shellType);
         object link = null;
         try
@@ -1592,8 +1611,8 @@ public sealed class Engine
     {
         string destination = (_destination ?? "").Trim();
         string suggestion = SuggestFolder(source);
-        if (destination.Length == 0) return "请选择安装位置，例如 " + suggestion + "。";
-        if (!Path.IsPathRooted(destination)) return "安装位置必须是完整路径，例如 " + suggestion + "。";
+        if (destination.Length == 0) return Strings.F("请选择安装位置，例如 {0}。", suggestion);
+        if (!Path.IsPathRooted(destination)) return Strings.F("安装位置必须是完整路径，例如 {0}。", suggestion);
 
         string full;
         try
@@ -1602,12 +1621,12 @@ public sealed class Engine
         }
         catch (Exception)
         {
-            return "安装位置无效，请换一个文件夹，例如 " + suggestion + "。";
+            return Strings.F("安装位置无效，请换一个文件夹，例如 {0}。", suggestion);
         }
 
         string root = Path.GetPathRoot(full) ?? "";
         if (string.Equals(full.TrimEnd('\\'), root.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
-            return "不能直接安装到磁盘根目录，请选择一个子文件夹，例如 " + suggestion + "。";
+            return Strings.F("不能直接安装到磁盘根目录，请选择一个子文件夹，例如 {0}。", suggestion);
 
         foreach (Environment.SpecialFolder folder in new[]
                  {
@@ -1617,7 +1636,7 @@ public sealed class Engine
         {
             string special = Environment.GetFolderPath(folder);
             if (special.Length > 0 && Under(full, special))
-                return "安装不需要管理员权限：请选择用户目录下的文件夹，例如 " + suggestion + "。";
+                return Strings.F("安装不需要管理员权限：请选择用户目录下的文件夹，例如 {0}。", suggestion);
         }
 
         bool package = SwitchPackage.IsPackageFile(source ?? "");
@@ -1629,7 +1648,7 @@ public sealed class Engine
             foreach (string file in new[] { source, (_update ?? "").Trim(), (_keys ?? "").Trim() })
             {
                 if (!string.IsNullOrEmpty(file) && SamePath(full, file))
-                    return "安装位置不能是游戏文件本身，请选择一个文件夹，例如 " + suggestion + "。";
+                    return Strings.F("安装位置不能是游戏文件本身，请选择一个文件夹，例如 {0}。", suggestion);
             }
         }
         else
@@ -1642,22 +1661,22 @@ public sealed class Engine
             if (!allowed)
             {
                 if (Under(full, source))
-                    return "安装位置不能放在游戏目录里，请选择游戏目录之外的文件夹，例如 " + suggestion + "。";
+                    return Strings.F("安装位置不能放在游戏目录里，请选择游戏目录之外的文件夹，例如 {0}。", suggestion);
                 if (Under(source, full))
-                    return "安装位置不能是游戏目录的上一级：游戏文件会被算进安装内容。请改用 " + suggestion + "。";
+                    return Strings.F("安装位置不能是游戏目录的上一级：游戏文件会被算进安装内容。请改用 {0}。", suggestion);
             }
         }
 
         // <install>/app and <install>/game of an existing install belong to that install; a second one inside them
         // would overwrite its program or be removed by its uninstall.
         if (InstallRootOf(full) != null)
-            return "安装位置在 Recho 自己的程序或游戏文件夹里，请换一个独立的文件夹，例如 " + suggestion + "。";
+            return Strings.F("安装位置在 Recho 自己的程序或游戏文件夹里，请换一个独立的文件夹，例如 {0}。", suggestion);
 
         if (File.Exists(full))
-            return "安装位置已经是一个文件，请选择一个文件夹，例如 " + suggestion + "。";
+            return Strings.F("安装位置已经是一个文件，请选择一个文件夹，例如 {0}。", suggestion);
 
         if (HasReparseAncestor(full))
-            return "安装位置的路径里有一个链接（符号链接或联接点），请换一个普通文件夹，例如 " + suggestion + "。";
+            return Strings.F("安装位置的路径里有一个链接（符号链接或联接点），请换一个普通文件夹，例如 {0}。", suggestion);
 
         if (Directory.Exists(full))
         {
@@ -1670,7 +1689,7 @@ public sealed class Engine
                 }
                 catch (Exception ex)
                 {
-                    return "无法查看安装位置：" + ex.Message + " 请换一个文件夹，例如 " + suggestion + "。";
+                    return Strings.F("无法查看安装位置：{0} 请换一个文件夹，例如 {1}。", ex.Message, suggestion);
                 }
                 // In package mode the folder the player keeps their game file in - and any folder above it - is
                 // theirs to install next to: the install only opens the package and writes app/ and game/ beside it,
@@ -1678,15 +1697,14 @@ public sealed class Engine
                 bool besidePackage = package &&
                                      (HoldsPackageFolder(full, source) || HoldsPackageFolder(full, (_update ?? "").Trim()));
                 if (!empty && !besidePackage)
-                    return "这个文件夹里已经有其他文件，请选择一个空文件夹或新的文件夹，例如 " + suggestion + "。";
+                    return Strings.F("这个文件夹里已经有其他文件，请选择一个空文件夹或新的文件夹，例如 {0}。", suggestion);
 
                 // Installing writes app/ and game/, so a folder that already holds one of those of its own would have
                 // its files overwritten. That is the one thing a non-empty folder cannot offer.
                 foreach (string name in new[] { AppFolder, GameFolder })
                 {
                     if (Directory.Exists(Path.Combine(full, name)))
-                        return "这个文件夹里已经有一个 " + name + " 文件夹，安装会覆盖它，请换一个文件夹，例如 " +
-                               suggestion + "。";
+                        return Strings.F("这个文件夹里已经有一个 {0} 文件夹，安装会覆盖它，请换一个文件夹，例如 {1}。", name, suggestion);
                 }
             }
         }

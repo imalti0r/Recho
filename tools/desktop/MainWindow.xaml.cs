@@ -29,7 +29,7 @@ namespace Recho.Desktop
 
             Loaded += MainWindow_Loaded;
             SizeChanged += (s, e) => AdaptColumns();
-            StateChanged += (s, e) => MaxButton.ToolTip = WindowState == WindowState.Maximized ? "还原" : "最大化";
+            StateChanged += (s, e) => MaxButton.ToolTip = WindowState == WindowState.Maximized ? Strings.T("还原") : Strings.T("最大化");
         }
 
         /// <summary>The panel keeps its comfortable width until the window is too narrow for the art.</summary>
@@ -44,17 +44,29 @@ namespace Recho.Desktop
 
         // ---- settings lists ---------------------------------------------------------------
 
+        /// <summary>
+        /// The language row's entries: each language in its own language only ("简体中文", "English", "日本語"), the
+        /// usual way a language picker reads. None of these names is translated, so a player can always find theirs.
+        /// </summary>
+        private static (string Value, string Label)[] LanguageOptions()
+        {
+            var options = new (string, string)[Strings.Codes.Length];
+            for (int i = 0; i < Strings.Codes.Length; i++)
+                options[i] = (Strings.Codes[i], Strings.Names[i]);
+            return options;
+        }
+
         private static readonly (string Value, string Label)[] UpscalerOptions =
         {
             ("fsr1", "FSR 1"),
             ("dlss", "DLSS"),
-            ("bilinear", "双线性"),
-            ("native", "原生"),
+            ("bilinear", Strings.T("双线性")),
+            ("native", Strings.T("原生")),
         };
 
         private static readonly (string Value, string Label)[] ResolutionOptions =
         {
-            ("match", "匹配显示器"),
+            ("match", Strings.T("匹配显示器")),
             ("720p", "1280×720"),
             ("1080p", "1920×1080"),
             ("1440p", "2560×1440"),
@@ -70,17 +82,17 @@ namespace Recho.Desktop
             ("60", "60"),
             ("90", "90"),
             ("120", "120"),
-            ("0", "不限"),
+            ("0", Strings.T("不限")),
         };
 
         private static readonly (string Value, string Label)[] DlssQualityOptions =
         {
-            ("0", "自动"),
+            ("0", Strings.T("自动")),
             ("1", "DLAA"),
-            ("2", "质量"),
-            ("3", "均衡"),
-            ("4", "性能"),
-            ("5", "极致性能"),
+            ("2", Strings.T("质量")),
+            ("3", Strings.T("均衡")),
+            ("4", Strings.T("性能")),
+            ("5", Strings.T("极致性能")),
         };
 
         // ---- startup ----------------------------------------------------------------------
@@ -89,6 +101,19 @@ namespace Recho.Desktop
         {
             FitToScreen();
             ShowBrandIcon();
+
+            // The language row: every language in its own script, the current one selected.
+            _loading = true;
+            try
+            {
+                foreach ((string value, string label) in LanguageOptions())
+                    LanguageCombo.Items.Add(new ComboBoxItem { Content = label, Tag = value });
+                Select(LanguageCombo, Strings.Current);
+            }
+            finally
+            {
+                _loading = false;
+            }
 
             foreach ((string value, string label) in UpscalerOptions)
                 UpscalerCombo.Items.Add(new ComboBoxItem { Content = label, Tag = value });
@@ -256,11 +281,57 @@ namespace Recho.Desktop
                 DlssNote.Visibility = _engine.DlssAvailable ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        /// <summary>
+        /// The player picked another language for the window: it is saved and the window is built again in it, since
+        /// the XAML reads its text while it loads. The install's own state is untouched.
+        /// </summary>
+        private void Language_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+            string code = ValueOf(LanguageCombo);
+            if (code.Length == 0 || string.Equals(code, Strings.Current, StringComparison.Ordinal)) return;
+            if (_busy)
+            {
+                // An install, a download or a running game belongs to this window: the row goes back.
+                _loading = true;
+                try
+                {
+                    Select(LanguageCombo, Strings.Current);
+                }
+                finally
+                {
+                    _loading = false;
+                }
+                return;
+            }
+
+            UiPrefs.Save(code);
+            Strings.Use(code);
+            // The same choice for the game's own text and its in-game menu. The game's Language row may still change
+            // it later; this writes the line once and never touches it again.
+            if (_engine.Installed)
+            {
+                try
+                {
+                    _engine.SetGameLanguage(Strings.GameCodes[Strings.IndexOf(code)]);
+                }
+                catch (Exception ex)
+                {
+                    Report(ex);
+                }
+            }
+
+            var again = new MainWindow(_engine);
+            Application.Current.MainWindow = again;
+            again.Show();
+            Close();
+        }
+
         // ---- setup actions ----------------------------------------------------------------
 
         private void BrowseSource_Click(object sender, RoutedEventArgs e)
         {
-            string picked = PickFolder("选择游戏文件目录", SourceBox.Text);
+            string picked = PickFolder(Strings.T("选择游戏文件目录"), SourceBox.Text);
             if (picked != null)
             {
                 SourceBox.Text = picked;
@@ -274,7 +345,7 @@ namespace Recho.Desktop
 
         private void BrowsePackage_Click(object sender, RoutedEventArgs e)
         {
-            string picked = PickFile("选择游戏文件（本体 NSP / XCI / NSZ）", SourceBox.Text, PackageFilter);
+            string picked = PickFile(Strings.T("选择游戏文件（本体 NSP / XCI / NSZ）"), SourceBox.Text, PackageFilter);
             if (picked != null)
             {
                 SourceBox.Text = picked;
@@ -288,7 +359,7 @@ namespace Recho.Desktop
 
         private void BrowseUpdate_Click(object sender, RoutedEventArgs e)
         {
-            string picked = PickFile("选择 1.1.0 更新包（NSP / NSZ）", UpdateBox.Text, PackageFilter);
+            string picked = PickFile(Strings.T("选择 1.1.0 更新包（NSP / NSZ）"), UpdateBox.Text, PackageFilter);
             if (picked != null)
             {
                 UpdateBox.Text = picked;
@@ -300,8 +371,8 @@ namespace Recho.Desktop
 
         private void BrowseKeys_Click(object sender, RoutedEventArgs e)
         {
-            string picked = PickFile("选择密钥文件（prod.keys）", KeysBox.Text,
-                                     "密钥文件 (*.keys;*.dat;*.txt)|*.keys;*.dat;*.txt|所有文件 (*.*)|*.*");
+            string picked = PickFile(Strings.T("选择密钥文件（prod.keys）"), KeysBox.Text,
+                                     Strings.T("密钥文件 (*.keys;*.dat;*.txt)|*.keys;*.dat;*.txt|所有文件 (*.*)|*.*"));
             if (picked != null)
             {
                 KeysBox.Text = picked;
@@ -313,7 +384,7 @@ namespace Recho.Desktop
 
         private void BrowseDestination_Click(object sender, RoutedEventArgs e)
         {
-            string picked = PickFolder("选择安装位置", DestBox.Text);
+            string picked = PickFolder(Strings.T("选择安装位置"), DestBox.Text);
             if (picked != null)
             {
                 DestBox.Text = picked;
@@ -324,8 +395,8 @@ namespace Recho.Desktop
             }
         }
 
-        private const string PackageFilter =
-            "Switch 游戏文件 (*.nsp;*.xci;*.nsz;*.xcz)|*.nsp;*.xci;*.nsz;*.xcz|所有文件 (*.*)|*.*";
+        private static readonly string PackageFilter =
+            Strings.T("Switch 游戏文件 (*.nsp;*.xci;*.nsz;*.xcz)|*.nsp;*.xci;*.nsz;*.xcz|所有文件 (*.*)|*.*");
 
         /// <summary>The update package and keys rows belong to a game package file; a folder is installed as it is.</summary>
         private void UpdateModeVisibility()
@@ -349,7 +420,7 @@ namespace Recho.Desktop
             if (upgrade) PackagePanel.Visibility = Visibility.Collapsed;
             else UpdateModeVisibility();
 
-            InstallLabel.Text = upgrade ? "开始升级" : "开始安装";
+            InstallLabel.Text = upgrade ? Strings.T("开始升级") : Strings.T("开始安装");
             UpgradeNote.Visibility = upgrade ? Visibility.Visible : Visibility.Collapsed;
             if (upgrade)
             {
@@ -360,9 +431,9 @@ namespace Recho.Desktop
                 int plusTo = to.IndexOf('+');
                 if (plusTo > 0) to = to.Substring(0, plusTo);
                 UpgradeTitle.Text = from.Length > 0
-                    ? "检测到已有安装 " + from + " → 升级到 " + to
-                    : "检测到已有安装 → 升级到 " + to;
-                UpgradeBody.Text = "复用安装目录里已解包的游戏文件，只重新编译游戏代码。存档与设置不受影响。";
+                    ? Strings.F("检测到已有安装 {0} → 升级到 {1}", from, to)
+                    : Strings.F("检测到已有安装 → 升级到 {0}", to);
+                UpgradeBody.Text = Strings.T("复用安装目录里已解包的游戏文件，只重新编译游戏代码。存档与设置不受影响。");
             }
         }
 
@@ -483,13 +554,13 @@ namespace Recho.Desktop
             FinishPanel.Visibility = Visibility.Collapsed;
             ProgressPanel.Visibility = Visibility.Visible;
             InstallBar.Value = 0;
-            ProgressText.Text = "准备中…";
+            ProgressText.Text = Strings.T("准备中…");
 
             var progress = new Progress<InstallProgress>(p =>
             {
                 int v = Math.Clamp(p.Percent, 0, 100);
                 InstallBar.Value = v;
-                string detail = string.IsNullOrWhiteSpace(p.Detail) ? "正在安装…" : p.Detail;
+                string detail = string.IsNullOrWhiteSpace(p.Detail) ? Strings.T("正在安装…") : p.Detail;
                 ProgressText.Text = v >= 100 ? detail : $"{detail}  {v}%";
             });
 
@@ -498,7 +569,7 @@ namespace Recho.Desktop
                 await _engine.InstallAsync(progress);
 
                 InstallBar.Value = 100;
-                ProgressText.Text = "安装完成";
+                ProgressText.Text = Strings.T("安装完成");
                 ProgressPanel.Visibility = Visibility.Collapsed;
                 FinishPanel.Visibility = Visibility.Visible;
                 InstallButton.Visibility = Visibility.Collapsed;
@@ -510,7 +581,7 @@ namespace Recho.Desktop
                 ProgressPanel.Visibility = Visibility.Collapsed;
                 InstallBar.Value = 0;
                 InstallButton.Visibility = Visibility.Visible;
-                SetupValidation.Text = "安装失败：" + ex.Message;
+                SetupValidation.Text = Strings.F("安装失败：{0}", ex.Message);
                 SetupValidation.Visibility = Visibility.Visible;
             }
             finally
@@ -528,21 +599,21 @@ namespace Recho.Desktop
             DlssDownloadButton.IsEnabled = false;
             DlssBar.Value = 0;
             DlssBar.Visibility = Visibility.Visible;
-            DlssStatusText.Text = "正在准备下载…";
+            DlssStatusText.Text = Strings.T("正在准备下载…");
             var progress = new Progress<DlssProgress>(p =>
             {
                 DlssBar.Value = Math.Clamp(p.Fraction * 100, 0, 100);
-                DlssStatusText.Text = string.IsNullOrWhiteSpace(p.Detail) ? "正在下载…" : p.Detail;
+                DlssStatusText.Text = string.IsNullOrWhiteSpace(p.Detail) ? Strings.T("正在下载…") : p.Detail;
             });
             try
             {
                 string version = await DlssDownload.FetchAsync(_engine.GameExePath, progress, CancellationToken.None);
-                DlssStatusText.Text = "已安装（" + version + "）";
+                DlssStatusText.Text = Strings.F("已安装（{0}）", version);
                 UpdateDlssPanel();
             }
             catch (Exception ex)
             {
-                DlssStatusText.Text = "下载失败：" + ex.Message;
+                DlssStatusText.Text = Strings.F("下载失败：{0}", ex.Message);
             }
             finally
             {
@@ -565,15 +636,15 @@ namespace Recho.Desktop
                 DlssPanel.Visibility = Visibility.Visible;
                 if (DlssDownload.Installed(_engine.GameExePath))
                 {
-                    DlssDownloadButton.Content = "重新下载";
-                    if (!DlssStatusText.Text.StartsWith("已安装", StringComparison.Ordinal) &&
-                        !DlssStatusText.Text.StartsWith("下载失败", StringComparison.Ordinal))
-                        DlssStatusText.Text = "已就绪";
+                    DlssDownloadButton.Content = Strings.T("重新下载");
+                    if (!DlssStatusText.Text.StartsWith(Strings.T("已安装"), StringComparison.Ordinal) &&
+                        !DlssStatusText.Text.StartsWith(Strings.T("下载失败"), StringComparison.Ordinal))
+                        DlssStatusText.Text = Strings.T("已就绪");
                 }
                 else
                 {
-                    DlssDownloadButton.Content = "下载";
-                    DlssStatusText.Text = "未下载：画面缩放选 DLSS 前需要它";
+                    DlssDownloadButton.Content = Strings.T("下载");
+                    DlssStatusText.Text = Strings.T("未下载：画面缩放选 DLSS 前需要它");
                 }
             }
             catch
@@ -640,7 +711,7 @@ namespace Recho.Desktop
             }
 
             _busy = true;
-            PlayLabel.Text = "游戏运行中…";
+            PlayLabel.Text = Strings.T("游戏运行中…");
             UpdateSettingEnables();
             SavedText.Visibility = Visibility.Collapsed;
 
@@ -665,7 +736,7 @@ namespace Recho.Desktop
             finally
             {
                 _busy = false;
-                PlayLabel.Text = "开始游戏";
+                PlayLabel.Text = Strings.T("开始游戏");
                 UpdateSettingEnables();
                 LoadSettings();
             }
@@ -678,7 +749,7 @@ namespace Recho.Desktop
                 string dir = _engine.DataDir;
                 if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
                 {
-                    InstalledValidation.Text = "数据目录尚不存在，请先开始一次游戏。";
+                    InstalledValidation.Text = Strings.T("数据目录尚不存在，请先开始一次游戏。");
                     InstalledValidation.Visibility = Visibility.Visible;
                     return;
                 }
@@ -711,7 +782,7 @@ namespace Recho.Desktop
 
         private void BrowseInstalledSource_Click(object sender, RoutedEventArgs e)
         {
-            string picked = PickFolder("选择游戏文件目录", InstalledSourceBox.Text);
+            string picked = PickFolder(Strings.T("选择游戏文件目录"), InstalledSourceBox.Text);
             if (picked != null) InstalledSourceBox.Text = picked;
         }
 
@@ -746,16 +817,15 @@ namespace Recho.Desktop
         {
             if (_busy)
             {
-                MessageBox.Show(this, "请先关闭正在运行的游戏。", "卸载", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(this, Strings.T("请先关闭正在运行的游戏。"), Strings.T("卸载"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
             string message = _engine.SelfInstalledGame
-                ? "卸载将删除启动器、运行组件、快捷方式，以及安装器解包到安装目录的游戏文件（" +
-                  Path.Combine(_engine.Destination, "game") + "）。\n存档和设置会保留。\n\n确定要卸载吗？"
-                : "卸载将删除启动器、运行组件和快捷方式。\n游戏原文件、存档和设置会保留。\n\n确定要卸载吗？";
+                ? Strings.F("卸载将删除启动器、运行组件、快捷方式，以及安装器解包到安装目录的游戏文件（{0}）。\n存档和设置会保留。\n\n确定要卸载吗？", Path.Combine(_engine.Destination, "game"))
+                : Strings.T("卸载将删除启动器、运行组件和快捷方式。\n游戏原文件、存档和设置会保留。\n\n确定要卸载吗？");
             MessageBoxResult answer = MessageBox.Show(this, message,
-                "卸载 Recho", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                Strings.T("卸载 Recho"), MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
 
             if (answer != MessageBoxResult.Yes) return;
 
@@ -807,7 +877,7 @@ namespace Recho.Desktop
 
         private void Report(Exception ex)
         {
-            MessageBox.Show(this, "操作失败：" + ex.Message, "Recho", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, Strings.F("操作失败：{0}", ex.Message), "Recho", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 }

@@ -20,10 +20,10 @@
     <RootNamespace>Recho.Desktop</RootNamespace>
     <ApplicationIcon>..\..\docs\icon\icon.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.4.1</Version>
-    <AssemblyVersion>0.4.1.0</AssemblyVersion>
-    <FileVersion>0.4.1.0</FileVersion>
-    <InformationalVersion>0.4.1</InformationalVersion>
+    <Version>0.5.0</Version>
+    <AssemblyVersion>0.5.0.0</AssemblyVersion>
+    <FileVersion>0.5.0.0</FileVersion>
+    <InformationalVersion>0.5.0</InformationalVersion>
     <Product>Recho</Product>
     <Description>Recho for Windows</Description>
     <Company>Recho</Company>
@@ -45,6 +45,12 @@
     <EmbeddedResource Include="$(RechoPayload)"
                       LogicalName="Recho-payload.zip"
                       Condition="Exists('$(RechoPayload)')" />
+  </ItemGroup>
+
+  <!-- The front end's own text in the player's language (Strings.cs): tools/desktop/lang/<code>.json, each embedded
+       under its own name so the program can read them without files beside it. -->
+  <ItemGroup>
+    <EmbeddedResource Include="lang\*.json" LogicalName="lang.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

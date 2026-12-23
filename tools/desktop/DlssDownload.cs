@@ -78,35 +78,35 @@ public static class DlssDownload
 
         string folder = Path.GetDirectoryName(gameExePath) ?? "";
         if (folder.Length == 0 || !Directory.Exists(folder))
-            throw new InvalidOperationException("找不到游戏程序所在的文件夹，无法放置 DLSS 组件。");
+            throw new InvalidOperationException(Strings.T("找不到游戏程序所在的文件夹，无法放置 DLSS 组件。"));
 
         using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("Recho", "1.0"));
         http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
-        Say(0, "正在查询 DLSS 版本…");
+        Say(0, Strings.T("正在查询 DLSS 版本…"));
         Release release = await LatestReleaseAsync(http, cancel);
 
-        Say(0.04, "正在下载 DLSS 组件（" + Mb(release.AssetSize) + "）…");
+        Say(0.04, Strings.F("正在下载 DLSS 组件（{0}）…", Mb(release.AssetSize)));
         string temp = Path.Combine(folder, "." + ModuleName + "." + Guid.NewGuid().ToString("N") + ".part");
         string moduleTemp = temp + ".dll";
         string licenseTemp = temp + ".license";
         try
         {
             await DownloadAsync(http, release.AssetUrl, temp, release.AssetSize,
-                fraction => Say(0.04 + fraction * 0.90, "正在下载 DLSS 组件（" + Mb(release.AssetSize) + "）…"), cancel);
+                fraction => Say(0.04 + fraction * 0.90, Strings.F("正在下载 DLSS 组件（{0}）…", Mb(release.AssetSize))), cancel);
 
-            Say(0.92, "正在从样例包里取出运行时…");
+            Say(0.92, Strings.T("正在从样例包里取出运行时…"));
             ExtractModule(temp, moduleTemp);
 
-            Say(0.95, "正在校验 NVIDIA 签名…");
+            Say(0.95, Strings.T("正在校验 NVIDIA 签名…"));
             string problem = Verify(moduleTemp);
             if (problem.Length > 0)
-                throw new InvalidOperationException("下载的 DLSS 组件未通过校验：" + problem + "。请稍后重试。");
+                throw new InvalidOperationException(Strings.F("下载的 DLSS 组件未通过校验：{0}。请稍后重试。", problem));
 
             WriteLicense(licenseTemp, release.Tag);
             string target = TargetPath(gameExePath);
-            Say(0.98, "正在写入 " + ModuleName + "…");
+            Say(0.98, Strings.F("正在写入 {0}…", ModuleName));
             File.Move(moduleTemp, target, true);
             try
             {
@@ -116,7 +116,7 @@ public static class DlssDownload
             {
                 // The license note is a courtesy copy; the runtime itself is what the game needs.
             }
-            Say(1.0, "DLSS 组件已就绪（" + release.Tag + "）");
+            Say(1.0, Strings.F("DLSS 组件已就绪（{0}）", release.Tag));
             return release.Tag;
         }
         finally
@@ -136,11 +136,11 @@ public static class DlssDownload
         }
         catch (HttpRequestException ex)
         {
-            throw new InvalidOperationException("无法访问 NVIDIA 的 DLSS 发布页（网络不通或被拦截）：" + ex.Message, ex);
+            throw new InvalidOperationException(Strings.F("无法访问 NVIDIA 的 DLSS 发布页（网络不通或被拦截）：{0}", ex.Message), ex);
         }
         catch (TaskCanceledException)
         {
-            throw new InvalidOperationException("查询 DLSS 版本超时，请稍后重试。");
+            throw new InvalidOperationException(Strings.T("查询 DLSS 版本超时，请稍后重试。"));
         }
 
         using JsonDocument doc = JsonDocument.Parse(json);
@@ -152,7 +152,7 @@ public static class DlssDownload
                 : "",
         };
         if (!root.TryGetProperty("assets", out JsonElement assets) || assets.ValueKind != JsonValueKind.Array)
-            throw new InvalidOperationException("NVIDIA 的发布页里没有可下载的文件。");
+            throw new InvalidOperationException(Strings.T("NVIDIA 的发布页里没有可下载的文件。"));
         foreach (JsonElement asset in assets.EnumerateArray())
         {
             string name = asset.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String
@@ -169,7 +169,7 @@ public static class DlssDownload
                 : 0;
         }
         if (release.AssetUrl.Length == 0)
-            throw new InvalidOperationException("这个 DLSS 版本里没有 Windows 样例包（" + AssetName + "），请稍后重试。");
+            throw new InvalidOperationException(Strings.F("这个 DLSS 版本里没有 Windows 样例包（{0}），请稍后重试。", AssetName));
         return release;
     }
 
@@ -201,7 +201,7 @@ public static class DlssDownload
             }
         }
         if (expected > 0 && done != expected)
-            throw new InvalidOperationException("下载不完整（" + done + " / " + expected + " 字节）。");
+            throw new InvalidOperationException(Strings.F("下载不完整（{0} / {1} 字节）。", done, expected));
     }
 
     /// <summary>Empty when the file is NVIDIA's signed runtime, a short reason otherwise.</summary>
@@ -214,21 +214,21 @@ public static class DlssDownload
         }
         catch (Exception)
         {
-            return "取出的运行时文件读不到";
+            return Strings.T("取出的运行时文件读不到");
         }
-        if (length < 1 << 20) return "文件太小，不像是 DLSS 运行时";
+        if (length < 1 << 20) return Strings.T("文件太小，不像是 DLSS 运行时");
 
         using (var stream = File.OpenRead(modulePath))
         {
             int first = stream.ReadByte(), second = stream.ReadByte();
-            if (first != 'M' || second != 'Z') return "不是 Windows 程序文件";
+            if (first != 'M' || second != 'Z') return Strings.T("不是 Windows 程序文件");
         }
 
         // NVIDIA's Authenticode signature: the whole point of fetching it from NVIDIA is that this can be checked.
         string signer = Authenticode.SignerOf(modulePath);
-        if (signer.Length == 0) return "文件没有有效的数字签名";
+        if (signer.Length == 0) return Strings.T("文件没有有效的数字签名");
         if (signer.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) < 0)
-            return "签名者不是 NVIDIA（" + signer + "）";
+            return Strings.F("签名者不是 NVIDIA（{0}）", signer);
         return "";
     }
 
@@ -241,14 +241,14 @@ public static class DlssDownload
             using var zip = ZipFile.OpenRead(zipPath);
             entry = zip.Entries.FirstOrDefault(candidate =>
                 candidate.FullName.Replace('\\', '/').EndsWith(EntrySuffix, StringComparison.OrdinalIgnoreCase));
-            if (entry == null) throw new InvalidOperationException("下载的样例包里没有 " + ModuleName + "，请稍后重试。");
+            if (entry == null) throw new InvalidOperationException(Strings.F("下载的样例包里没有 {0}，请稍后重试。", ModuleName));
             using Stream stream = entry.Open();
             using var output = File.Create(destination);
             stream.CopyTo(output);
         }
         catch (InvalidDataException)
         {
-            throw new InvalidOperationException("下载的文件不是有效的 zip，请稍后重试。");
+            throw new InvalidOperationException(Strings.T("下载的文件不是有效的 zip，请稍后重试。"));
         }
     }
 
@@ -286,5 +286,5 @@ public static class DlssDownload
         }
     }
 
-    private static string Mb(long bytes) => bytes <= 0 ? "未知大小" : (bytes / 1048576.0).ToString("0") + " MB";
+    private static string Mb(long bytes) => bytes <= 0 ? Strings.T("未知大小") : (bytes / 1048576.0).ToString("0") + " MB";
 }

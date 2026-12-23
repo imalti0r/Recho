@@ -108,7 +108,7 @@ public static class SwitchPackage
         }
         catch
         {
-            return "无法读取密钥文件：请确认选择的是 prod.keys 格式的密钥文件。";
+            return Strings.T("无法读取密钥文件：请确认选择的是 prod.keys 格式的密钥文件。");
         }
     }
 
@@ -122,7 +122,7 @@ public static class SwitchPackage
         try
         {
             if (string.IsNullOrWhiteSpace(packagePath) || !IoFile.Exists(packagePath))
-                throw new PackageException("找不到游戏文件：" + (packagePath ?? ""));
+                throw new PackageException(Strings.F("找不到游戏文件：{0}", (packagePath ?? "")));
             KeySet keys = LoadKeys(keysPath);
             using Container container = OpenContainer(keys, packagePath, result);
             ImportTickets(keys, container);
@@ -157,11 +157,11 @@ public static class SwitchPackage
         }
         catch (HorizonResultException)
         {
-            result.Error = "无法解析这个游戏文件：密钥不匹配或文件已损坏。";
+            result.Error = Strings.T("无法解析这个游戏文件：密钥不匹配或文件已损坏。");
         }
         catch (Exception)
         {
-            result.Error = "无法解析这个游戏文件：它不是完整的 NSP / XCI / NSZ / XCZ，或文件已损坏。";
+            result.Error = Strings.T("无法解析这个游戏文件：它不是完整的 NSP / XCI / NSZ / XCZ，或文件已损坏。");
         }
         return result;
     }
@@ -175,9 +175,9 @@ public static class SwitchPackage
     {
         report ??= (_, _) => { };
         if (string.IsNullOrWhiteSpace(basePath) || !IoFile.Exists(basePath))
-            throw new PackageException("找不到本体游戏文件：" + (basePath ?? ""));
+            throw new PackageException(Strings.F("找不到本体游戏文件：{0}", (basePath ?? "")));
         if (!string.IsNullOrWhiteSpace(updatePath) && !IoFile.Exists(updatePath))
-            throw new PackageException("找不到更新包：" + updatePath);
+            throw new PackageException(Strings.F("找不到更新包：{0}", updatePath));
 
         KeySet keys = LoadKeys(keysPath);
         Directory.CreateDirectory(outDir);
@@ -200,30 +200,30 @@ public static class SwitchPackage
             if (string.IsNullOrWhiteSpace(updatePath))
             {
                 PackageInspection baseInfo = Inspect(keysPath, basePath);
-                if (baseInfo.Error.Length > 0) throw new PackageException("本体文件：" + baseInfo.Error);
+                if (baseInfo.Error.Length > 0) throw new PackageException(Strings.F("本体文件：{0}", baseInfo.Error));
                 if (baseInfo.HasPatch) updatePath = basePath;
             }
 
             // 1. Compressed containers (NSZ / XCZ) become a plain NSP in .extract/ first; others are read where they are.
             if (IsCompressedFile(basePath) || IsCompressedFile(updatePath))
-                report(0, "正在读取压缩的游戏文件…");
+                report(0, Strings.T("正在读取压缩的游戏文件…"));
             string baseOpen = Materialize(keys, basePath, tempDir,
-                p => report(p * 0.22, "正在解压本体（" + KindOf(basePath) + "）…"));
+                p => report(p * 0.22, Strings.F("正在解压本体（{0}）…", KindOf(basePath))));
             string updateOpen = null;
             if (!string.IsNullOrWhiteSpace(updatePath))
             {
                 updateOpen = SamePath(updatePath, basePath)
                     ? baseOpen
                     : Materialize(keys, updatePath, tempDir,
-                        p => report(0.22 + p * 0.13, "正在解压更新包（" + KindOf(updatePath) + "）…"));
+                        p => report(0.22 + p * 0.13, Strings.F("正在解压更新包（{0}）…", KindOf(updatePath))));
             }
-            report(0.35, "正在读取游戏内容…");
+            report(0.35, Strings.T("正在读取游戏内容…"));
 
             // 2. The NCAs: the base game's per its Application meta, the update's per its Patch meta.
             OpenedPackage basePkg = OpenNsp(keys, baseOpen, ContentMetaType.Application, null);
             disposables.Add(basePkg);
             Nca baseProg = Pick(basePkg.Ncas, NcaContentType.Program)
-                           ?? throw new PackageException("本体文件里没有游戏程序（Program NCA）。");
+                           ?? throw new PackageException(Strings.T("本体文件里没有游戏程序（Program NCA）。"));
             ulong appId = baseProg.Header.TitleId;
 
             OpenedPackage updatePkg = null;
@@ -234,7 +234,7 @@ public static class SwitchPackage
             }
             Nca updateProg = updatePkg != null
                 ? Pick(updatePkg.Ncas, NcaContentType.Program, appId)
-                  ?? throw new PackageException("更新包里没有这个游戏的更新程序（Program NCA）。")
+                  ?? throw new PackageException(Strings.T("更新包里没有这个游戏的更新程序（Program NCA）。"))
                 : null;
             Nca control = Pick(updatePkg?.Ncas ?? basePkg.Ncas, NcaContentType.Control, appId);
             if (control != null)
@@ -250,27 +250,27 @@ public static class SwitchPackage
             }
 
             if (updateProg == null && IsSparse(baseProg))
-                throw new PackageException("本体是稀疏 NCA，只有配合 1.1.0 更新包才能读取。");
+                throw new PackageException(Strings.T("本体是稀疏 NCA，只有配合 1.1.0 更新包才能读取。"));
 
             // 3. ExeFS: the update's Code section is complete; layering it over the base gives the same files.
             IFileSystem exefs = updateProg != null
                 ? baseProg.OpenFileSystemWithPatch(updateProg, NcaSectionType.Code, IntegrityCheckLevel.ErrorOnInvalid)
                 : baseProg.OpenFileSystem(NcaSectionType.Code, IntegrityCheckLevel.ErrorOnInvalid);
             if (exefs is IDisposable exefsDisposable) disposables.Add(exefsDisposable);
-            CopyFileSystem(exefs, IoPath.Combine(outDir, "exefs"), "正在解包 ExeFS", 0.35, 0.39, report);
+            CopyFileSystem(exefs, IoPath.Combine(outDir, "exefs"), Strings.T("正在解包 ExeFS"), 0.35, 0.39, report);
 
             // 4. RomFS: the merged data section (BKTR layers of the patch over the base).
             bool hasData = baseProg.SectionExists(NcaSectionType.Data) ||
                            (updateProg != null && updateProg.SectionExists(NcaSectionType.Data));
-            if (!hasData) throw new PackageException("游戏程序里没有数据区（RomFS），游戏文件不完整。");
+            if (!hasData) throw new PackageException(Strings.T("游戏程序里没有数据区（RomFS），游戏文件不完整。"));
             IStorage romfsStorage = updateProg != null
                 ? baseProg.OpenStorageWithPatch(updateProg, NcaSectionType.Data, IntegrityCheckLevel.ErrorOnInvalid)
                 : baseProg.OpenStorage(NcaSectionType.Data, IntegrityCheckLevel.ErrorOnInvalid);
             if (romfsStorage is IDisposable romfsStorageDisposable) disposables.Add(romfsStorageDisposable);
             var romfs = new RomFsFileSystem(romfsStorage);
             disposables.Add(romfs);
-            CopyFileSystem(romfs, IoPath.Combine(outDir, "romfs"), "正在解包 RomFS", 0.39, 1.0, report);
-            report(1.0, "游戏文件解包完成");
+            CopyFileSystem(romfs, IoPath.Combine(outDir, "romfs"), Strings.T("正在解包 RomFS"), 0.39, 1.0, report);
+            report(1.0, Strings.T("游戏文件解包完成"));
         }
         finally
         {
@@ -320,8 +320,8 @@ public static class SwitchPackage
 
     private static KeySet LoadKeys(string keysPath)
     {
-        if (string.IsNullOrWhiteSpace(keysPath)) throw new PackageException("请选择密钥文件（prod.keys）。");
-        if (!IoFile.Exists(keysPath)) throw new PackageException("找不到密钥文件：" + keysPath);
+        if (string.IsNullOrWhiteSpace(keysPath)) throw new PackageException(Strings.T("请选择密钥文件（prod.keys）。"));
+        if (!IoFile.Exists(keysPath)) throw new PackageException(Strings.F("找不到密钥文件：{0}", keysPath));
         try
         {
             // LibHac's reader quietly accepts a file with no keys in it: make sure this one holds the two groups a
@@ -341,7 +341,7 @@ public static class SwitchPackage
                 else if (name == "key_area_key_application_source" && value.Length >= 32) keyArea = true;
             }
             if (!headerKey || !keyArea)
-                throw new PackageException("无法读取密钥文件：请确认选择的是 prod.keys 格式的密钥文件。");
+                throw new PackageException(Strings.T("无法读取密钥文件：请确认选择的是 prod.keys 格式的密钥文件。"));
             return ExternalKeyReader.ReadKeyFile(filename: keysPath, titleKeysFilename: null, consoleKeysFilename: null);
         }
         catch (PackageException)
@@ -351,7 +351,7 @@ public static class SwitchPackage
         catch (Exception)
         {
             // Parsing errors may quote the line they failed on: never pass them on.
-            throw new PackageException("无法读取密钥文件：请确认选择的是 prod.keys 格式的密钥文件。");
+            throw new PackageException(Strings.T("无法读取密钥文件：请确认选择的是 prod.keys 格式的密钥文件。"));
         }
     }
 
@@ -405,10 +405,10 @@ public static class SwitchPackage
             {
                 storage.Read(0x100, magic).ThrowIfFailure();
                 if (magic[0] != (byte)'H' || magic[1] != (byte)'E' || magic[2] != (byte)'A' || magic[3] != (byte)'D')
-                    throw new PackageException("不支持的文件格式：只支持 NSP、XCI、NSZ、XCZ。");
+                    throw new PackageException(Strings.T("不支持的文件格式：只支持 NSP、XCI、NSZ、XCZ。"));
                 var xci = new Xci(keys, storage);
                 if (!xci.HasPartition(XciPartitionType.Secure))
-                    throw new PackageException("这个 XCI 里没有游戏分区（secure），不是完整的游戏卡带镜像。");
+                    throw new PackageException(Strings.T("这个 XCI 里没有游戏分区（secure），不是完整的游戏卡带镜像。"));
                 XciPartition partition = xci.OpenPartition(XciPartitionType.Secure);
                 container.Fs = partition;
                 container.Entries = partition.EnumerateEntries("*", SearchOptions.Default).ToList();
@@ -788,7 +788,7 @@ public static class SwitchPackage
         {
             var xci = new Xci(keys, storage0);
             if (!xci.HasPartition(XciPartitionType.Secure))
-                throw new PackageException("XCI 文件里没有游戏分区（secure）。");
+                throw new PackageException(Strings.T("XCI 文件里没有游戏分区（secure）。"));
             fs = xci.OpenPartition(XciPartitionType.Secure);
         }
         else
@@ -857,7 +857,7 @@ public static class SwitchPackage
             }
         }
         if (titleId != null && titles.Count > 0 && !titles.Contains(titleId.Value))
-            throw new PackageException("这个包里没有对应的更新内容（Patch：" + titleId.Value.ToString("x16") + "）。");
+            throw new PackageException(Strings.F("这个包里没有对应的更新内容（Patch：{0}）。", titleId.Value.ToString("x16")));
         if (listed.Count == 0) return package;
 
         var keptNcas = new List<Nca>();
@@ -958,7 +958,7 @@ public static class SwitchPackage
             string relative = SafeRelative(entry.FullPath);
             string path = IoPath.GetFullPath(IoPath.Combine(root, relative.Replace('/', IoPath.DirectorySeparatorChar)));
             if (!path.StartsWith(root + IoPath.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
-                throw new PackageException("游戏文件里有越界的路径：" + relative);
+                throw new PackageException(Strings.F("游戏文件里有越界的路径：{0}", relative));
             if (entry.Type == DirectoryEntryType.Directory)
             {
                 Directory.CreateDirectory(path);
@@ -992,7 +992,7 @@ public static class SwitchPackage
                         throw Damaged(relative, ex);
                     }
                     if (got <= 0)
-                        throw new PackageException("解包失败：" + relative + " 的数据提前结束（文件损坏或不完整）。");
+                        throw new PackageException(Strings.F("解包失败：{0} 的数据提前结束（文件损坏或不完整）。", relative));
                     output.Write(buffer, 0, (int)got);
                     offset += got;
                     done += got;
@@ -1000,22 +1000,22 @@ public static class SwitchPackage
                     if (fraction - last >= 0.002 || done == total)
                     {
                         last = fraction;
-                        report(from + (to - from) * fraction, label + "…（" + index + "/" + files + " 个文件）");
+                        report(from + (to - from) * fraction, Strings.F("{0}…（{1}/{2} 个文件）", label, index, files));
                     }
                 }
             }
         }
-        report(to, label + "完成（" + files + " 个文件）");
+        report(to, Strings.F("{0}完成（{1} 个文件）", label, files));
     }
 
     private static string SafeRelative(string fullPath)
     {
         string relative = (fullPath ?? "").Replace('\\', '/').TrimStart('/');
-        if (relative.Length == 0) throw new PackageException("游戏文件里有空的文件路径。");
+        if (relative.Length == 0) throw new PackageException(Strings.T("游戏文件里有空的文件路径。"));
         foreach (string part in relative.Split('/'))
         {
             if (part.Length == 0 || part == "." || part == ".." || part.IndexOf(':') >= 0 || part.IndexOf('\0') >= 0)
-                throw new PackageException("游戏文件里有无法在 Windows 上使用的文件名：" + relative);
+                throw new PackageException(Strings.F("游戏文件里有无法在 Windows 上使用的文件名：{0}", relative));
         }
         return relative;
     }
@@ -1023,9 +1023,8 @@ public static class SwitchPackage
     private static PackageException Damaged(string relative, HorizonResultException ex)
     {
         if (ex.ResultValue.Module == 2 && ex.ResultValue.Description >= 4600 && ex.ResultValue.Description < 4700)
-            return new PackageException("游戏文件损坏（校验失败）：" + relative + "。请重新复制或重新获取游戏文件。");
-        return new PackageException("解包游戏文件时出错：" + relative + "（错误码 " + ex.ResultValue.Module + "-" +
-                                    ex.ResultValue.Description + "）。");
+            return new PackageException(Strings.F("游戏文件损坏（校验失败）：{0}。请重新复制或重新获取游戏文件。", relative));
+        return new PackageException(Strings.F("解包游戏文件时出错：{0}（错误码 {1}-{2}）。", relative, ex.ResultValue.Module, ex.ResultValue.Description));
     }
 
     // ---------------------------------------------------------------- uncompress NSZ / XCZ to an NSP
@@ -1119,7 +1118,7 @@ public static class SwitchPackage
             names.Position = 0;
             names.CopyTo(output);
             if (output.Position != expectedHeader)
-                throw new PackageException("写入临时 NSP 失败。");
+                throw new PackageException(Strings.T("写入临时 NSP 失败。"));
 
             long completedInput = 0;
             double lastReported = -1;
@@ -1155,7 +1154,7 @@ public static class SwitchPackage
                         {
                             int want = (int)Math.Min(copyBuffer.Length, remaining);
                             int got = input.Read(copyBuffer, 0, want);
-                            if (got <= 0) throw new PackageException("NSZ / XCZ 文件不完整：" + item.Name);
+                            if (got <= 0) throw new PackageException(Strings.F("NSZ / XCZ 文件不完整：{0}", item.Name));
                             output.Write(copyBuffer, 0, got);
                             remaining -= got;
                             double overall = (double)(completedInput + (item.OutputSize - remaining)) / totalInput;
@@ -1172,7 +1171,7 @@ public static class SwitchPackage
                     opened.Dispose();
                 }
                 if (output.Position != expectedEnd)
-                    throw new PackageException("解压 NSZ / XCZ 失败：" + item.Name + " 的大小与预期不符（文件可能损坏）。");
+                    throw new PackageException(Strings.F("解压 NSZ / XCZ 失败：{0} 的大小与预期不符（文件可能损坏）。", item.Name));
                 completedInput += item.InputSize;
             }
         }
@@ -1289,7 +1288,7 @@ public static class SwitchPackage
             {
                 ulong start = section.Offset;
                 ulong end = section.Offset + section.Size;
-                if (end < start) throw new PackageException("NSZ / XCZ 文件损坏：段大小无效。");
+                if (end < start) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：段大小无效。"));
                 if (first)
                 {
                     first = false;
@@ -1353,7 +1352,7 @@ public static class SwitchPackage
                             if (ctr != null) ctr.Seek(start);
                             int want = (int)Math.Min((ulong)buffer.Length, end - start);
                             int got = ReadFull(decompressed, buffer, want);
-                            if (got <= 0) throw new PackageException("NSZ / XCZ 文件损坏：压缩数据提前结束。");
+                            if (got <= 0) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：压缩数据提前结束。"));
                             if (ctr != null) ctr.Transform(buffer, 0, got);
                             destination.Write(buffer, 0, got);
                             start += (ulong)got;
@@ -1385,13 +1384,13 @@ public static class SwitchPackage
             ReadExactly(stream, raw, 8);
             for (int i = 0; i < 8; i++)
             {
-                if (raw[i] != "NCZSECTN"[i]) throw new PackageException("NSZ / XCZ 文件损坏：找不到 NCZSECTN。");
+                if (raw[i] != "NCZSECTN"[i]) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：找不到 NCZSECTN。"));
             }
             ReadExactly(stream, raw, 8);
             ulong count = BinaryPrimitives.ReadUInt64LittleEndian(raw);
             // NCZ stores the original NCA as many consecutive regions (one per uncompressed/encrypted run), not just its
             // up to four NCA sections: a 200 MB NCA has hundreds of them.
-            if (count == 0 || count > 4_000_000) throw new PackageException("NSZ / XCZ 文件损坏：段数量异常。");
+            if (count == 0 || count > 4_000_000) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：段数量异常。"));
             var sections = new List<Section>((int)count);
             for (ulong i = 0; i < count; i++)
             {
@@ -1424,7 +1423,7 @@ public static class SwitchPackage
         public static void ReadExactly(IoStream stream, byte[] buffer, int count)
         {
             if (ReadFull(stream, buffer, count) != count)
-                throw new PackageException("NSZ / XCZ 文件不完整。");
+                throw new PackageException(Strings.T("NSZ / XCZ 文件不完整。"));
         }
 
         private static int ReadFull(IoStream stream, byte[] buffer, int count)
@@ -1522,12 +1521,12 @@ public static class SwitchPackage
             byte[] head = new byte[24];
             Ncz.ReadExactly(source, head, 24);
             int exponent = head[11];
-            if (exponent < 14 || exponent > 28) throw new PackageException("NSZ / XCZ 文件损坏：块大小无效。");
+            if (exponent < 14 || exponent > 28) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：块大小无效。"));
             _blockSize = 1L << exponent;
             uint blocks = BinaryPrimitives.ReadUInt32LittleEndian(head.AsSpan(12));
             _totalSize = (long)BinaryPrimitives.ReadUInt64LittleEndian(head.AsSpan(16));
             if (blocks == 0 || blocks > (1u << 24) || _totalSize <= 0)
-                throw new PackageException("NSZ / XCZ 文件损坏：块表无效。");
+                throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：块表无效。"));
             byte[] sizesRaw = new byte[checked((int)blocks * 4)];
             Ncz.ReadExactly(source, sizesRaw, sizesRaw.Length);
             _compressedSizes = new int[blocks];
@@ -1536,7 +1535,7 @@ public static class SwitchPackage
             for (int i = 0; i < blocks; i++)
             {
                 _compressedSizes[i] = BinaryPrimitives.ReadInt32LittleEndian(sizesRaw.AsSpan(i * 4));
-                if (_compressedSizes[i] <= 0) throw new PackageException("NSZ / XCZ 文件损坏：块大小无效。");
+                if (_compressedSizes[i] <= 0) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：块大小无效。"));
                 _offsets[i] = position;
                 position += _compressedSizes[i];
             }
@@ -1587,7 +1586,7 @@ public static class SwitchPackage
                 if (_packed.Length < compressed) _packed = new byte[compressed];
                 Ncz.ReadExactly(_source, _packed, compressed);
                 int got = _decompressor.Unwrap(_packed.AsSpan(0, compressed), _block.AsSpan(0, (int)expected));
-                if (got <= 0) throw new PackageException("NSZ / XCZ 文件损坏：zstd 块解压失败。");
+                if (got <= 0) throw new PackageException(Strings.T("NSZ / XCZ 文件损坏：zstd 块解压失败。"));
                 _blockLength = got;
             }
             else

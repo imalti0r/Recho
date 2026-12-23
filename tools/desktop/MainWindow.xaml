@@ -464,17 +464,23 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,6,10,0">
+                    <!-- the window's own language: every language in its own script, so a player who reads none of
+                         the others can still find theirs. Picking one reopens the window in it. -->
+                    <ComboBox x:Name="LanguageCombo" Width="150" Height="30" Margin="0,0,10,0"
+                              VerticalAlignment="Center" FontSize="11.5"
+                              ToolTip="{local:T '界面语言'}"
+                              SelectionChanged="Language_Changed"/>
                     <Button x:Name="MinButton" Style="{StaticResource WindowButton}" Click="MinButton_Click"
-                            ToolTip="最小化">
+                            ToolTip="{local:T '最小化'}">
                         <Rectangle Width="10" Height="1" Fill="{StaticResource IvoryDim}"/>
                     </Button>
                     <Button x:Name="MaxButton" Style="{StaticResource WindowButton}" Click="MaxButton_Click"
-                            ToolTip="最大化">
+                            ToolTip="{local:T '最大化'}">
                         <Rectangle Width="9" Height="9" Stroke="{StaticResource IvoryDim}" StrokeThickness="1"
                                    Fill="Transparent"/>
                     </Button>
                     <Button x:Name="CloseButton" Style="{StaticResource WindowButton}" Click="CloseButton_Click"
-                            ToolTip="关闭">
+                            ToolTip="{local:T '关闭'}">
                         <Path Data="M0,0 L9,9 M9,0 L0,9" Stroke="{StaticResource IvoryDim}" StrokeThickness="1.2"/>
                     </Button>
                 </StackPanel>
@@ -497,9 +503,8 @@
                     <Border Width="64" Height="1" HorizontalAlignment="Left" Margin="0,16,0,0"
                             Background="{StaticResource Gold}" Opacity="0.8"/>
                     <TextBlock Margin="0,16,0,0" Style="{StaticResource Body}" MaxWidth="352"
-                               Foreground="#B9BEB0">
-                        从本机游戏目录启动。可在右侧设置高刷新率、画面缩放和渲染分辨率。
-                    </TextBlock>
+                               Foreground="#B9BEB0"
+                               Text="{local:T '从本机游戏目录启动。可在右侧设置高刷新率、画面缩放和渲染分辨率。'}"/>
                 </StackPanel>
             </Grid>
 
@@ -518,15 +523,15 @@
 
                             <!-- ===== setup ===== -->
                             <StackPanel x:Name="SetupView">
-                                <TextBlock Text="安装向导" Style="{StaticResource Eyebrow}"/>
-                                <TextBlock Text="准备旅程" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="{local:T '安装向导'}" Style="{StaticResource Eyebrow}"/>
+                                <TextBlock Text="{local:T '准备旅程'}" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Margin="0,12,0,0" Style="{StaticResource Body}">
-                                    选择已解包的游戏目录，或本体与更新包（NSP / XCI / NSZ）及密钥文件，再选择安装位置。原始游戏文件不会被改动。
+                                    <Run Text="{local:T '选择已解包的游戏目录，或本体与更新包（NSP / XCI / NSZ）及密钥文件，再选择安装位置。原始游戏文件不会被改动。'}"/>
                                 </TextBlock>
 
                                 <StackPanel Margin="0,26,0,0" x:Name="SourcePanel">
-                                    <TextBlock Text="游戏文件" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock Text="已解包的目录（含 extracted 与 build），或本体 NSP / XCI / NSZ 文件" Style="{StaticResource FieldHint}"/>
+                                    <TextBlock Text="{local:T '游戏文件'}" Style="{StaticResource FieldLabel}"/>
+                                    <TextBlock Text="{local:T '已解包的目录（含 extracted 与 build），或本体 NSP / XCI / NSZ 文件'}" Style="{StaticResource FieldHint}"/>
                                     <Grid Margin="0,9,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -535,9 +540,9 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="SourceBox" IsReadOnly="True"
                                                  VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                        <Button Grid.Column="1" Content="选目录" Style="{StaticResource Ghost}"
+                                        <Button Grid.Column="1" Content="{local:T '选目录'}" Style="{StaticResource Ghost}"
                                                 Margin="8,0,0,0" Click="BrowseSource_Click"/>
-                                        <Button Grid.Column="2" Content="选文件" Style="{StaticResource Ghost}"
+                                        <Button Grid.Column="2" Content="{local:T '选文件'}" Style="{StaticResource Ghost}"
                                                 Margin="6,0,0,0" Click="BrowsePackage_Click"/>
                                     </Grid>
                                 </StackPanel>
@@ -545,8 +550,8 @@
                                 <!-- shown while a game package file (NSP / XCI / NSZ / XCZ) is chosen -->
                                 <StackPanel x:Name="PackagePanel" Visibility="Collapsed">
                                     <StackPanel Margin="0,14,0,0">
-                                        <TextBlock Text="更新包（可选）" Style="{StaticResource FieldLabel}"/>
-                                        <TextBlock Text="1.1.0 更新（NSP / NSZ）；本体与更新合并在一个文件里时可留空" Style="{StaticResource FieldHint}"/>
+                                        <TextBlock Text="{local:T '更新包（可选）'}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Text="{local:T '1.1.0 更新（NSP / NSZ）；本体与更新合并在一个文件里时可留空'}" Style="{StaticResource FieldHint}"/>
                                         <Grid Margin="0,9,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -554,13 +559,13 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="UpdateBox" IsReadOnly="True"
                                                      VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                            <Button Grid.Column="1" Content="浏览" Style="{StaticResource Ghost}"
+                                            <Button Grid.Column="1" Content="{local:T '浏览'}" Style="{StaticResource Ghost}"
                                                     Margin="8,0,0,0" Click="BrowseUpdate_Click"/>
                                         </Grid>
                                     </StackPanel>
                                     <StackPanel Margin="0,14,0,0">
-                                        <TextBlock Text="密钥文件" Style="{StaticResource FieldLabel}"/>
-                                        <TextBlock Text="prod.keys：只在本机读取以解开游戏文件，不会复制或上传" Style="{StaticResource FieldHint}"/>
+                                        <TextBlock Text="{local:T '密钥文件'}" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Text="{local:T 'prod.keys：只在本机读取以解开游戏文件，不会复制或上传'}" Style="{StaticResource FieldHint}"/>
                                         <Grid Margin="0,9,0,0">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -568,15 +573,15 @@
                                             </Grid.ColumnDefinitions>
                                             <TextBox x:Name="KeysBox" IsReadOnly="True"
                                                      VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                            <Button Grid.Column="1" Content="浏览" Style="{StaticResource Ghost}"
+                                            <Button Grid.Column="1" Content="{local:T '浏览'}" Style="{StaticResource Ghost}"
                                                     Margin="8,0,0,0" Click="BrowseKeys_Click"/>
                                         </Grid>
                                     </StackPanel>
                                 </StackPanel>
 
                                 <StackPanel Margin="0,18,0,0">
-                                    <TextBlock Text="安装位置" Style="{StaticResource FieldLabel}"/>
-                                    <TextBlock Text="安装启动器与运行组件；从游戏文件安装时会解包并构建游戏代码到安装目录" Style="{StaticResource FieldHint}"/>
+                                    <TextBlock Text="{local:T '安装位置'}" Style="{StaticResource FieldLabel}"/>
+                                    <TextBlock Text="{local:T '安装启动器与运行组件；从游戏文件安装时会解包并构建游戏代码到安装目录'}" Style="{StaticResource FieldHint}"/>
                                     <Grid Margin="0,9,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -584,12 +589,12 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="DestBox" IsReadOnly="True"
                                                  VerticalContentAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                        <Button Grid.Column="1" Content="浏览" Style="{StaticResource Ghost}"
+                                        <Button Grid.Column="1" Content="{local:T '浏览'}" Style="{StaticResource Ghost}"
                                                 Margin="8,0,0,0" Click="BrowseDestination_Click"/>
                                     </Grid>
                                 </StackPanel>
 
-                                <CheckBox x:Name="ShortcutCheck" Content="在桌面创建快捷方式" Margin="0,20,0,0"
+                                <CheckBox x:Name="ShortcutCheck" Content="{local:T '在桌面创建快捷方式'}" Margin="0,20,0,0"
                                           IsChecked="True"/>
 
                                 <!-- shown while the chosen install folder holds an earlier install: its game files are reused -->
@@ -615,7 +620,7 @@
                                               Data="M6,0 L6,9 M2,6 L6,10 L10,6 M1,13 L11,13"
                                               Stroke="#0A1512" StrokeThickness="1.6"
                                               StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
-                                        <TextBlock x:Name="InstallLabel" Text="开始安装" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="InstallLabel" Text="{local:T '开始安装'}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
 
@@ -631,10 +636,10 @@
                                     <Border Background="#0D1F1A" BorderBrush="#2E4A3E" BorderThickness="1"
                                             CornerRadius="3" Padding="16,14">
                                         <StackPanel>
-                                            <TextBlock Text="安装完成" FontSize="13" Foreground="{StaticResource GoldPale}"
+                                            <TextBlock Text="{local:T '安装完成'}" FontSize="13" Foreground="{StaticResource GoldPale}"
                                                        FontWeight="SemiBold"/>
                                             <TextBlock Margin="0,6,0,0" Style="{StaticResource Body}"
-                                                       Text="启动器已就绪，可以从桌面或下方按钮开始。"/>
+                                                       Text="{local:T '启动器已就绪，可以从桌面或下方按钮开始。'}"/>
                                         </StackPanel>
                                     </Border>
                                     <Button x:Name="OpenLauncherButton" Style="{StaticResource Primary}" Margin="0,16,0,0"
@@ -642,7 +647,7 @@
                                         <StackPanel Orientation="Horizontal">
                                             <Path Width="11" Height="12" Stretch="Uniform" VerticalAlignment="Center"
                                                   Data="M0,0 L11,6 L0,12 Z" Fill="#0A1512"/>
-                                            <TextBlock Text="打开启动器" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                            <TextBlock Text="{local:T '打开启动器'}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                                         </StackPanel>
                                     </Button>
                                 </StackPanel>
@@ -650,10 +655,10 @@
 
                             <!-- ===== installed ===== -->
                             <StackPanel x:Name="InstalledView" Visibility="Collapsed">
-                                <TextBlock Text="已就绪" Style="{StaticResource Eyebrow}"/>
-                                <TextBlock Text="旅程已就绪" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="{local:T '已就绪'}" Style="{StaticResource Eyebrow}"/>
+                                <TextBlock Text="{local:T '旅程已就绪'}" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Margin="0,12,0,0" Style="{StaticResource Body}">
-                                    三项设置会写入启动器的配置文件，下次开始游戏时生效。
+                                    <Run Text="{local:T '三项设置会写入启动器的配置文件，下次开始游戏时生效。'}"/>
                                 </TextBlock>
 
                                 <Border Style="{StaticResource Rule}" Margin="0,18,0,0"/>
@@ -665,8 +670,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="画面缩放" Style="{StaticResource FieldLabel}"/>
-                                            <TextBlock Text="放大算法" Style="{StaticResource FieldHint}"/>
+                                            <TextBlock Text="{local:T '画面缩放'}" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Text="{local:T '放大算法'}" Style="{StaticResource FieldHint}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="UpscalerCombo" Grid.Column="1" Width="176"
                                                   SelectionChanged="Setting_Changed"/>
@@ -678,8 +683,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="渲染分辨率" Style="{StaticResource FieldLabel}"/>
-                                            <TextBlock Text="内部渲染尺寸" Style="{StaticResource FieldHint}"/>
+                                            <TextBlock Text="{local:T '渲染分辨率'}" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Text="{local:T '内部渲染尺寸'}" Style="{StaticResource FieldHint}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="ResolutionCombo" Grid.Column="1" Width="176"
                                                   SelectionChanged="Setting_Changed"/>
@@ -691,8 +696,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="物理帧率" Style="{StaticResource FieldLabel}"/>
-                                            <TextBlock Text="游戏实际运行的帧率上限" Style="{StaticResource FieldHint}"/>
+                                            <TextBlock Text="{local:T '物理帧率'}" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Text="{local:T '游戏实际运行的帧率上限'}" Style="{StaticResource FieldHint}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="FrameRateCombo" Grid.Column="1" Width="176"
                                                   SelectionChanged="Setting_Changed"/>
@@ -704,8 +709,8 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="DLSS 档位" Style="{StaticResource FieldLabel}"/>
-                                            <TextBlock Text="DLAA 到极致性能" Style="{StaticResource FieldHint}"/>
+                                            <TextBlock Text="{local:T 'DLSS 档位'}" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Text="{local:T 'DLAA 到极致性能'}" Style="{StaticResource FieldHint}"/>
                                         </StackPanel>
                                         <ComboBox x:Name="DlssQualityCombo" Grid.Column="1" Width="176"
                                                   SelectionChanged="Setting_Changed"/>
@@ -714,7 +719,7 @@
                                     <TextBlock x:Name="DlssNote" Margin="0,12,0,0" FontSize="11"
                                                Foreground="{StaticResource Gold}" TextWrapping="Wrap"
                                                Visibility="Collapsed"
-                                               Text="缺少 DLSS 组件或驱动不支持，选择后会回退到其他缩放方式。"/>
+                                               Text="{local:T '缺少 DLSS 组件或驱动不支持，选择后会回退到其他缩放方式。'}"/>
 
                                     <Grid x:Name="DlssPanel" Margin="0,12,0,0" Visibility="Collapsed">
                                         <Grid.ColumnDefinitions>
@@ -722,11 +727,11 @@
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="DLSS 组件" Style="{StaticResource FieldLabel}"/>
+                                            <TextBlock Text="{local:T 'DLSS 组件'}" Style="{StaticResource FieldLabel}"/>
                                             <TextBlock x:Name="DlssStatusText" Style="{StaticResource FieldHint}"
-                                                       Text="未下载：画面缩放选 DLSS 前需要它"/>
+                                                       Text="{local:T '未下载：画面缩放选 DLSS 前需要它'}"/>
                                         </StackPanel>
-                                        <Button x:Name="DlssDownloadButton" Grid.Column="1" Content="下载"
+                                        <Button x:Name="DlssDownloadButton" Grid.Column="1" Content="{local:T '下载'}"
                                                 Style="{StaticResource Ghost}" Click="DownloadDlss_Click"/>
                                     </Grid>
 
@@ -739,11 +744,11 @@
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <Button x:Name="SaveButton" Content="保存设置" Style="{StaticResource Ghost}"
+                                    <Button x:Name="SaveButton" Content="{local:T '保存设置'}" Style="{StaticResource Ghost}"
                                             Click="Save_Click"/>
                                     <TextBlock x:Name="SavedText" Grid.Column="1" Margin="12,0,0,0" FontSize="11.5"
                                                Foreground="{StaticResource Gold}" VerticalAlignment="Center"
-                                               Text="已保存" Visibility="Collapsed"/>
+                                               Text="{local:T '已保存'}" Visibility="Collapsed"/>
                                 </Grid>
 
                                 <Button x:Name="PlayButton" Style="{StaticResource Primary}" Margin="0,16,0,0"
@@ -751,7 +756,7 @@
                                     <StackPanel Orientation="Horizontal">
                                         <Path Width="11" Height="12" Stretch="Uniform" VerticalAlignment="Center"
                                               Data="M0,0 L11,6 L0,12 Z" Fill="#0A1512"/>
-                                        <TextBlock x:Name="PlayLabel" Text="开始游戏" Margin="10,0,0,0"
+                                        <TextBlock x:Name="PlayLabel" Text="{local:T '开始游戏'}" Margin="10,0,0,0"
                                                    VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -764,15 +769,15 @@
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="数据目录" Style="{StaticResource FieldHint}" Margin="0"/>
+                                        <TextBlock Text="{local:T '数据目录'}" Style="{StaticResource FieldHint}" Margin="0"/>
                                         <TextBlock x:Name="DataDirText" FontSize="11" Margin="0,3,0,0"
                                                    Foreground="{StaticResource IvorySoft}"
                                                    TextWrapping="NoWrap"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center"
                                                 Margin="12,0,0,0">
-                                        <Button Content="打开" Style="{StaticResource Quiet}" Click="OpenData_Click"/>
-                                        <Button Content="更改路径" Style="{StaticResource Quiet}" Margin="6,0,0,0"
+                                        <Button Content="{local:T '打开'}" Style="{StaticResource Quiet}" Click="OpenData_Click"/>
+                                        <Button Content="{local:T '更改路径'}" Style="{StaticResource Quiet}" Margin="6,0,0,0"
                                                 Click="TogglePathEditor_Click"/>
                                     </StackPanel>
                                 </Grid>
@@ -782,7 +787,7 @@
                                     <Border Background="#0A1714" BorderBrush="#243A31" BorderThickness="1"
                                             CornerRadius="3" Padding="14,12">
                                         <StackPanel>
-                                            <TextBlock Text="游戏文件目录" Style="{StaticResource FieldLabel}" FontSize="12"/>
+                                            <TextBlock Text="{local:T '游戏文件目录'}" Style="{StaticResource FieldLabel}" FontSize="12"/>
                                             <Grid Margin="0,8,0,0">
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="*"/>
@@ -792,20 +797,20 @@
                                                          TextWrapping="NoWrap"
                                                          HorizontalScrollBarVisibility="Hidden"
                                                          VerticalContentAlignment="Center"/>
-                                                <Button Grid.Column="1" Content="浏览" Style="{StaticResource Ghost}"
+                                                <Button Grid.Column="1" Content="{local:T '浏览'}" Style="{StaticResource Ghost}"
                                                         Margin="8,0,0,0" Click="BrowseInstalledSource_Click"/>
                                             </Grid>
                                             <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                                <Button Content="应用" Style="{StaticResource Ghost}"
+                                                <Button Content="{local:T '应用'}" Style="{StaticResource Ghost}"
                                                         Click="ApplyPath_Click"/>
-                                                <Button Content="取消" Style="{StaticResource Quiet}" Margin="8,0,0,0"
+                                                <Button Content="{local:T '取消'}" Style="{StaticResource Quiet}" Margin="8,0,0,0"
                                                         Click="TogglePathEditor_Click"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Border>
                                 </StackPanel>
 
-                                <Button Content="卸载" Style="{StaticResource Quiet}" Margin="0,14,0,0"
+                                <Button Content="{local:T '卸载'}" Style="{StaticResource Quiet}" Margin="0,14,0,0"
                                         Foreground="#C08A78" Click="Uninstall_Click"/>
 
                                 <TextBlock x:Name="InstalledValidation" Margin="0,12,0,0" FontSize="11.5"
@@ -828,7 +833,7 @@
                                 Recho
                             </TextBlock>
                             <TextBlock Grid.Column="1" FontSize="9.5" Foreground="#4E5B54" VerticalAlignment="Center">
-                                仅在本机运行 · 不附带任何游戏文件
+                                <Run Text="{local:T '仅在本机运行 · 不附带任何游戏文件'}"/>
                             </TextBlock>
                         </Grid>
                     </Border>

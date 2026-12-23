@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- Setup and launcher in ten languages: Simplified Chinese, Traditional Chinese, English, Japanese, Korean, Spanish,
+  French, German, Brazilian Portuguese and Russian. The window follows the Windows display language by default;
+  pick another one in the language box at the top right of the window, or pass `--lang <code>` (or `RECHO_LANG`).
+  Choosing one also writes the `language` line of `larecomp.ini`, so the game's text and its in-game menu start in the
+  same language; the Language row in the game menu can still change it on its own.
+- README in the same ten languages (`README.<code>.md`), linked from the front page.
+
 ## [0.4.1] - 2026-12-18
 
 ### Fixed

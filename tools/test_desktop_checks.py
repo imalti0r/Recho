@@ -223,7 +223,9 @@ def run_install(exe, source, dest, root, extra=(), timeout=240):
     root.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
     env['RECHO_TEST_ROOT'] = str(root)
-    args = [str(exe), '--install', '--dest', str(dest), '--shortcut', '0']
+    # The refusals below are read in the source language (the front end follows the system's language otherwise):
+    # --lang pins it, so the words the cases look for are the same on every machine.
+    args = [str(exe), '--install', '--dest', str(dest), '--shortcut', '0', '--lang', 'zh-Hans']
     if source is not None:
         args += ['--source', str(source)]
     args += [str(value) for value in extra]

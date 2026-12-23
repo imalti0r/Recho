@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using System.Threading;
@@ -20,6 +21,23 @@ namespace Recho.Desktop
         [STAThread]
         public static int Main(string[] args)
         {
+            // --lang <code> (or RECHO_LANG) picks the front end's language; the rest of the command line is the setup's.
+            string forced = "";
+            var rest = new List<string>();
+            for (int i = 0; i < args.Length; i++)
+            {
+                if (string.Equals(args[i], "--lang", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    forced = args[++i];
+                    continue;
+                }
+                rest.Add(args[i]);
+            }
+            args = rest.ToArray();
+
+            UiPrefs.Load();
+            Strings.Init(forced);
+
             if (args.Length > 0 && (string.Equals(args[0], "--install", StringComparison.OrdinalIgnoreCase) ||
                                     string.Equals(args[0], "--uninstall", StringComparison.OrdinalIgnoreCase) ||
                                     string.Equals(args[0], "--save", StringComparison.OrdinalIgnoreCase) ||
@@ -86,7 +104,7 @@ namespace Recho.Desktop
             var engine = new Engine();
             if (!engine.Installed)
             {
-                Console.WriteLine("error 只有在已安装的启动器里才能卸载。");
+                Console.WriteLine("error " + Strings.T("只有在已安装的启动器里才能卸载。"));
                 return 1;
             }
             engine.Uninstall();
@@ -105,7 +123,7 @@ namespace Recho.Desktop
             var engine = new Engine();
             if (!engine.Installed)
             {
-                Console.WriteLine("error 只有在已安装的启动器里才能保存设置。");
+                Console.WriteLine("error " + Strings.T("只有在已安装的启动器里才能保存设置。"));
                 return 1;
             }
             for (int i = 1; i < args.Length; i++)
@@ -113,7 +131,7 @@ namespace Recho.Desktop
                 string flag = args[i];
                 if (i + 1 >= args.Length)
                 {
-                    Console.WriteLine("error 参数缺少值：" + flag);
+                    Console.WriteLine("error " + Strings.F("参数缺少值：{0}", flag));
                     return 2;
                 }
                 string value = args[++i];
@@ -128,7 +146,7 @@ namespace Recho.Desktop
                     case "--fps":
                         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int fps))
                         {
-                            Console.WriteLine("error 帧率无效：" + value);
+                            Console.WriteLine("error " + Strings.F("帧率无效：{0}", value));
                             return 2;
                         }
                         engine.FrameRate = fps;
@@ -136,13 +154,13 @@ namespace Recho.Desktop
                     case "--dlss-quality":
                         if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int quality))
                         {
-                            Console.WriteLine("error DLSS 档位无效：" + value);
+                            Console.WriteLine("error " + Strings.F("DLSS 档位无效：{0}", value));
                             return 2;
                         }
                         engine.DlssQuality = quality;
                         break;
                     default:
-                        Console.WriteLine("error 未知参数：" + flag);
+                        Console.WriteLine("error " + Strings.F("未知参数：{0}", flag));
                         return 2;
                 }
             }
@@ -168,7 +186,7 @@ namespace Recho.Desktop
             var engine = new Engine();
             if (!engine.Installed)
             {
-                Console.WriteLine("error 只有在已安装的启动器里才能下载 DLSS 组件。");
+                Console.WriteLine("error " + Strings.T("只有在已安装的启动器里才能下载 DLSS 组件。"));
                 return 1;
             }
             var progress = new Progress<DlssProgress>(p =>
@@ -224,7 +242,7 @@ namespace Recho.Desktop
                 }
                 if (i + 1 >= args.Length)
                 {
-                    Console.WriteLine("error 参数缺少值：" + flag);
+                    Console.WriteLine("error " + Strings.F("参数缺少值：{0}", flag));
                     return 2;
                 }
                 string value = args[++i];
@@ -244,7 +262,7 @@ namespace Recho.Desktop
                         engine.Destination = value;
                         break;
                     default:
-                        Console.WriteLine("error 未知参数：" + flag);
+                        Console.WriteLine("error " + Strings.F("未知参数：{0}", flag));
                         return 2;
                 }
             }
